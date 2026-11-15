@@ -3,9 +3,10 @@ import React, { useState } from "react";
 
 interface VideoPlayerProps {
   videoId: string;
+  label?: string;
 }
 
-const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId }) => {
+const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId, label }) => {
   const [playing, setPlaying] = useState(false);
   const [thumbnailQuality, setThumbnailQuality] = useState(0);
   const thumbnailSizes = ["maxresdefault", "sddefault", "hqdefault"];
@@ -14,6 +15,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId }) => {
     return (
       <iframe
         src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
+        title={label ?? "YouTube video"}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
         className="w-full h-full"
@@ -25,7 +27,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId }) => {
     <button
       onClick={() => setPlaying(true)}
       className="relative w-full h-full block overflow-hidden group"
-      aria-label="Play video"
+      aria-label={label ? `Play ${label}` : "Play video"}
       style={{ padding: 0, border: "none", background: "none", cursor: "pointer" }}
     >
       {/* Thumbnail */}

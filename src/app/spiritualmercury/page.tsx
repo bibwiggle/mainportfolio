@@ -58,7 +58,8 @@ export default function SpiritualMercury() {
 
         {/* LEFT */}
         <div>
-          <h1 className="text-5xl font-bold tracking-tight mb-6">{TITLE}</h1>
+          <h1 className="text-5xl font-bold tracking-tight mb-2">{TITLE}</h1>
+          <p className="mb-6 text-xs uppercase tracking-widest text-white/40"><time dateTime="2026-03">March 2026</time></p>
 
           {SUBTITLE && <p className="text-white/50 text-lg leading-relaxed">{SUBTITLE}</p>}
 

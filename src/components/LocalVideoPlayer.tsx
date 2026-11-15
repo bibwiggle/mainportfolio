@@ -5,9 +5,11 @@ interface Props {
   src: string;
   poster?: string;
   autoplay?: boolean;
+  muted?: boolean;
+  label?: string;
 }
 
-const LocalVideoPlayer: React.FC<Props> = ({ src, poster, autoplay }) => {
+const LocalVideoPlayer: React.FC<Props> = ({ src, poster, autoplay, muted = false, label }) => {
   const [playing, setPlaying] = useState(false);
 
   if (autoplay) {
@@ -29,6 +31,7 @@ const LocalVideoPlayer: React.FC<Props> = ({ src, poster, autoplay }) => {
         src={src}
         autoPlay
         controls
+        muted={muted}
         playsInline
         className="w-full h-full object-cover"
       />
@@ -39,6 +42,7 @@ const LocalVideoPlayer: React.FC<Props> = ({ src, poster, autoplay }) => {
     <button
       onClick={() => setPlaying(true)}
       className="relative w-full h-full block overflow-hidden group"
+      aria-label={label ? `Play ${label}` : "Play video"}
     >
       {poster
         ? <img src={poster} alt="" className="w-full h-full object-cover" />

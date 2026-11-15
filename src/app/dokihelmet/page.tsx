@@ -53,7 +53,8 @@ export default function DokiHelmet() {
         {/* LEFT: title, subtitle, concept, tools, 4bar + bevel gear */}
         <div>
           <h1 className="text-5xl font-bold tracking-tight mb-2">{TITLE}</h1>
-          <p className="text-white/30 text-lg mb-6">도깨비</p>
+          <p className="text-white/30 text-lg mb-2">도깨비</p>
+          <p className="mb-6 text-xs uppercase tracking-widest text-white/40"><time dateTime="2025-10">October 2025</time></p>
 
           {SUBTITLE && <p className="text-white/50 text-lg leading-relaxed">{SUBTITLE}</p>}
 

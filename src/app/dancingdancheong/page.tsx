@@ -1,6 +1,7 @@
 "use client";
 import { AnimatedHeader } from "@/components/AnimatedHeader";
 import VideoPlayer from "@/components/VideoPlayer";
+import LocalVideoPlayer from "@/components/LocalVideoPlayer";
 import { LightboxImage } from "@/components/LightboxImage";
 import { LightboxVideo } from "@/components/LightboxVideo";
 
@@ -13,8 +14,12 @@ const SECTIONS = [
     body: `Dancing Dancheong reinterprets traditional Korean decorative painting through motion and contemporary technology. Inspired by the structured patterns of dancheong found across historic Korean architecture, the work translates these historically static designs into a dynamic, multi-axis mechanical form. By animating cultural ornamentation through robotics and digital fabrication, the piece explores how traditional visual languages can evolve and exist within contemporary technological systems.`,
   },
   {
-    label: "Process",
-    body: `The mechanical design was the hardest thing I had built at that point. It used a three-axis system with pairs of bevel gears, each connected to its own motor, and rods of different thicknesses nested inside one another. Getting the gear ratios right and finding enough torque was a long journey. I wish I had understood mechanical advantage from the start. But by Prototype 3, the motion was finally what I had imagined: layers of pattern gliding and spinning in a way that felt alive.\n\nWiring the motors and drivers was its own education. Every prototype taught me something new about keeping the electrical side stable. By the end, I felt much more confident managing both the code and the cables.`,
+    label: "Proof of Concept — December 2023",
+    body: `The December 2023 prototype established the motion at a small scale and became my most mechanically successful version at the time. Its flat, unfinished petals proved the mechanism but left the sculptural form and surface finish unresolved.`,
+  },
+  {
+    label: "Thesis Exhibition — May 2024",
+    body: `For my thesis show, I scaled up the mechanism and developed a reflective finish for the petals. Balancing fabrication and finishing left little time to test the larger build. Although the mechanism moved, it needed more torque, and the rushed finish fell short of the mirror-like surface I had envisioned.\n\nThat experience changed how I approach the project: the mechanism needs to be tested at its intended scale, and the finish needs its own time and process. I've since learned to use cutting compound to achieve the mirror-like polish I'm aiming for in the current version.`,
   },
 ];
 
@@ -25,6 +30,11 @@ const SKILLS: string[] = [
   "Fusion 360",
   "3D Printing",
   "Spray Paint & Top Coat",
+];
+
+const PROTOTYPE_VIDEOS = [
+  { src: "/dancing-dancheong/current-prototype/prototype-1-sdr.mp4", poster: "/dancing-dancheong/current-prototype/prototype-1-poster.jpg", label: "Dancing Dancheong current prototype, video 1", aspect: 958 / 1080 },
+  { src: "/dancing-dancheong/current-prototype/prototype-2-sdr.mp4", poster: "/dancing-dancheong/current-prototype/prototype-2-poster.jpg", label: "Dancing Dancheong current prototype, video 2", aspect: 608 / 1080 },
 ];
 
 const navLinks = [
@@ -69,34 +79,68 @@ export default function DancingDancheong() {
           {/* Mobile-only: render animation first after text */}
           <LightboxVideo src="/mp4/Lottie_web.mp4" className="w-full rounded-lg" wrapperClassName="mt-8 lg:hidden" />
 
-          {/* Second video + chrome image */}
-          <div className="mt-8 flex gap-4">
-            <div className="flex-1 rounded-lg overflow-hidden" style={{ aspectRatio: "17/30" }}>
-              <VideoPlayer videoId="fNOX-ZMpEX0" />
-            </div>
-            <LightboxImage
-              src="/assets/chrome.jpg"
-              alt="Chrome finish"
-              className="flex-1 rounded-lg"
-              style={{ aspectRatio: "17/30" }}
-            />
-          </div>
         </div>
 
-        {/* RIGHT — blender render + first video + DDthumb */}
+        {/* RIGHT — design render */}
         <div className="space-y-4">
           <LightboxVideo src="/mp4/Lottie_web.mp4" className="w-full rounded-lg" wrapperClassName="hidden lg:block" />
-          <div className="flex gap-4">
-            <div className="flex-1 rounded-lg overflow-hidden" style={{ aspectRatio: "17/30" }}>
-              <VideoPlayer videoId="kZeOEtuZLTU" />
+        </div>
+      </section>
+
+      <section className="px-8 pb-16" aria-label="Earlier prototypes">
+        <div className="grid max-w-5xl grid-cols-1 items-start gap-10 lg:grid-cols-2">
+          <div>
+            <h2 className="pb-4 text-xs uppercase tracking-widest text-white/40">Proof of Concept · December 2023</h2>
+            <div className="grid grid-cols-2 items-start gap-4">
+              <div className="overflow-hidden rounded-lg" style={{ aspectRatio: "17 / 30" }}>
+                <VideoPlayer videoId="kZeOEtuZLTU" label="December 2023 proof-of-concept footage" />
+              </div>
+              <LightboxImage
+                src="/assets/DDthumb2.png"
+                alt="CAD model of the December 2023 proof of concept"
+                className="w-full rounded-lg bg-black"
+                imageClassName="object-contain"
+                style={{ aspectRatio: "1378 / 1171" }}
+              />
             </div>
-            <LightboxImage
-              src="/assets/DDthumb2.png"
-              alt="Dancing Dancheong"
-              className="flex-1 rounded-lg"
-              style={{ aspectRatio: "17/30" }}
-            />
           </div>
+          <div>
+            <h2 className="pb-4 text-xs uppercase tracking-widest text-white/40">Thesis Exhibition · May 2024</h2>
+            <div className="grid grid-cols-2 items-start gap-4">
+              <div className="overflow-hidden rounded-lg" style={{ aspectRatio: "17 / 30" }}>
+                <VideoPlayer videoId="fNOX-ZMpEX0" label="Partially assembled 2024 thesis mechanism in motion" />
+              </div>
+              <LightboxImage
+                src="/assets/chrome.jpg"
+                alt="Finished Dancing Dancheong thesis show sculpture with reflective petals"
+                className="w-full rounded-lg bg-black"
+                imageClassName="object-contain"
+                style={{ aspectRatio: "4 / 3" }}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="px-8 pb-20" aria-labelledby="current-prototype">
+        <h2 id="current-prototype" className="pb-6 text-2xl font-bold tracking-tight sm:text-3xl">Current Prototype (2026)</h2>
+        <div className="grid max-w-5xl grid-cols-3 items-start gap-2 sm:gap-6">
+          {PROTOTYPE_VIDEOS.map(({ src, poster, label, aspect }) => (
+            <figure key={src}>
+              <div className="overflow-hidden rounded-lg bg-black" style={{ aspectRatio: aspect }}>
+                <LocalVideoPlayer src={src} poster={poster} label={label} muted />
+              </div>
+            </figure>
+          ))}
+          <figure>
+            <LightboxImage
+              src="/dancing-dancheong/current-prototype/gearbox.webp"
+              alt="Gearbox housing of the current Dancing Dancheong prototype"
+              className="w-full rounded-lg bg-black"
+              imageClassName="object-contain"
+              style={{ aspectRatio: "3 / 4" }}
+            />
+          </figure>
         </div>
       </section>
 
