@@ -5,6 +5,7 @@ import { AnimatedHeader } from "@/components/AnimatedHeader";
 import { DEFAULT_CHROME_SETTINGS } from "@/components/ChromeNavBackground";
 import { LampCanvas } from "@/components/LampCanvas";
 import { HOMEPAGE_LAMP_APPEARANCE } from "@/lib/lamp-settings";
+import { getHeroStageLayout } from "@/lib/hero-framing";
 import { useState, useEffect, useRef } from "react";
 
 function isMobileDevice() {
@@ -58,8 +59,8 @@ const DEFAULTS = {
   NOISE_TRAIL_HUE_A: 211,
   NOISE_TRAIL_HUE_B: 291,
   NOISE_TRAIL_SATURATION: 45,
-  NOISE_TRAIL_INTENSITY: 1.05,
-  NOISE_TRAIL_SEPARATION: 6,
+  NOISE_TRAIL_INTENSITY: 1.4,
+  NOISE_TRAIL_SEPARATION: 1.4,
   NOISE_RADIUS: 10,
   NOISE_STRENGTH: 0.9,
   RIGHT_ROTATION:      90,
@@ -143,7 +144,7 @@ const SLIDERS: { key: NumericCfgKey; label: string; min: number; max: number; st
   { key: "NOISE_TRAIL_HUE_B", label: "Second trail hue", min: 0, max: 360, step: 1 },
   { key: "NOISE_TRAIL_SATURATION", label: "Trail saturation", min: 0, max: 100, step: 1 },
   { key: "NOISE_TRAIL_INTENSITY", label: "Trail color intensity", min: 0, max: 2, step: 0.05 },
-  { key: "NOISE_TRAIL_SEPARATION", label: "Color separation (px)", min: 0, max: 20, step: 0.5 },
+  { key: "NOISE_TRAIL_SEPARATION", label: "Color separation (px)", min: 0, max: 20, step: 0.1 },
   { key: "NOISE_RADIUS", label: "Empty space radius (% card)", min: 0, max: 60, step: 1 },
   { key: "NOISE_STRENGTH", label: "Pointer push strength", min: 0, max: 1.5, step: 0.05 },
   { key: "CHROME_REFLECTION", label: "Reflection strength", min: 0, max: 2, step: 0.05, section: "Navigation chrome" },
@@ -182,7 +183,7 @@ const SLIDERS: { key: NumericCfgKey; label: string; min: number; max: number; st
   { key: "RENDER_PIXEL_RATIO", label: "Desktop pixel density (max)", min: 1, max: 2, step: 0.25, section: "Desktop rendering" },
   { key: "REFRACTION_QUALITY", label: "Desktop refraction resolution", min: 0.25, max: 1, step: 0.05 },
   { key: "ANIMATION_WIDTH_VW", label: "Desktop width (% screen)", min: 50, max: 800, step: 1, section: "3D model below bio" },
-  { key: "ANIMATION_MAX_PX", label: "Maximum width (px)", min: 600, max: 4000, step: 20 },
+  { key: "ANIMATION_MAX_PX", label: "Laptop reference max width (px)", min: 600, max: 4000, step: 20 },
   { key: "ANIMATION_GAP", label: "Visible gap below bio (px)", min: -300, max: 500, step: 2 },
   { key: "MODEL_ANCHOR_X", label: "Model anchor X (%)", min: 0, max: 100, step: 0.5 },
   { key: "ANIMATION_X", label: "Desktop horizontal nudge (px)", min: -1200, max: 600, step: 1 },
@@ -344,13 +345,14 @@ export default function Page() {
   const helmetCardScale = blend(cfg.HELMET_CARD_SCALE, cfg.MOBILE_HELMET_CARD_SCALE, phoneMix);
   const usePhoneRendering = isMobile || windowWidth <= 640;
   const modelZoom = blend(cfg.MODEL_ZOOM, cfg.MOBILE_MODEL_ZOOM, phoneMix);
-  const modelOffsetX = blend(cfg.ANIMATION_X, cfg.MOBILE_ANIMATION_X, phoneMix);
+  const referenceOffsetX = blend(cfg.ANIMATION_X, cfg.MOBILE_ANIMATION_X, phoneMix);
   const cylinderVisible = phoneMix >= 0.5 ? cfg.MOBILE_MESH_CYLINDER_008 : cfg.MESH_CYLINDER_008;
   const responsiveWidth = cfg.ANIMATION_WIDTH_VW + (cfg.MOBILE_ANIMATION_WIDTH_VW - cfg.ANIMATION_WIDTH_VW) * phoneMix;
   const responsiveMaximum = cfg.ANIMATION_MAX_PX + (cfg.MOBILE_ANIMATION_MAX_PX - cfg.ANIMATION_MAX_PX) * phoneMix;
   const responsiveGap = cfg.ANIMATION_GAP + (cfg.MOBILE_ANIMATION_GAP - cfg.ANIMATION_GAP) * phoneMix;
-  const animationWidth = Math.min(windowWidth * responsiveWidth / 100, responsiveMaximum);
-  const animationHeight = animationWidth * 800 / 2778;
+  const { width: animationWidth, height: animationHeight, offsetX: modelOffsetX } = getHeroStageLayout(
+    windowWidth, responsiveWidth, responsiveMaximum, referenceOffsetX,
+  );
 
   useEffect(() => {
     const text = textRef.current;
@@ -383,6 +385,8 @@ export default function Page() {
       ANIMATION_GAP: responsiveGap,
       ANIMATION_X: modelOffsetX,
       MODEL_ZOOM: modelZoom,
+      ANIMATION_STAGE_WIDTH_PX: animationWidth,
+      ANIMATION_STAGE_HEIGHT_PX: animationHeight,
       RENDER_PIXEL_RATIO: usePhoneRendering ? cfg.MOBILE_RENDER_PIXEL_RATIO : cfg.RENDER_PIXEL_RATIO,
       REFRACTION_QUALITY: usePhoneRendering ? cfg.MOBILE_REFRACTION_QUALITY : cfg.REFRACTION_QUALITY,
       MODEL_LIGHT_STRENGTH: cfg.MODEL_LIGHT_STRENGTH,
@@ -422,13 +426,14 @@ export default function Page() {
   return (
     <div className="relative min-h-screen no-scrollbar">
       {/* Background panels */}
-      <div className="fixed inset-0 z-0" style={{ opacity: heroVisible ? 1 : 0.04, transition: "opacity 0.6s ease" }}>
+      <div className="fixed inset-0 z-0 overflow-hidden" style={{ opacity: heroVisible ? 1 : 0.04, transition: "opacity 0.6s ease" }}>
 
         {/* Right panel */}
         <div ref={rightPanelRef} className="hero-sculpture-position absolute left-1/2" style={{ top: animationTop, width: animationWidth, height: animationHeight, marginLeft: -animationWidth / 2, zIndex: 2, willChange: "transform" }}>
           <div className="h-full w-full" style={{ filter: cfg.BLOOM_AMOUNT > 0 && cfg.BLOOM_SIZE > 0 ? `drop-shadow(0 0 ${cfg.BLOOM_SIZE}px rgba(195,185,255,${Math.min(0.8, cfg.BLOOM_AMOUNT * 0.45)}))` : undefined }}>
             <LampCanvas
               hero
+              cropEdges
               variant={compareLite ? "lite" : "compact"}
               visible={heroVisible}
               mobile={usePhoneRendering}

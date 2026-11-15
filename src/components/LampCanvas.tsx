@@ -4,10 +4,14 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
+import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { getMinimumHeroCropZoom } from "@/lib/hero-framing";
 
 type LampCanvasProps = {
   variant?: "compact" | "lite" | "full";
   hero?: boolean;
+  cropEdges?: boolean;
   playing?: boolean;
   wireframe?: boolean;
   visible?: boolean;
@@ -15,7 +19,10 @@ type LampCanvasProps = {
   desktopPixelRatio?: number;
   mobilePixelRatio?: number;
   renderScale?: number;
-  onRenderSize?: (width: number, height: number) => void;
+  refractionSamples?: number;
+  filterHighlights?: boolean;
+  postprocessAntialias?: boolean;
+  onRenderSize?: (width: number, height: number, limited: boolean) => void;
   rotation?: number;
   rotationX?: number;
   rotationY?: number;
@@ -104,13 +111,18 @@ uniform sampler2D uPeelDepthTexture;
 uniform vec2 uPeelResolution;
 uniform float uPeelEnabled;
 uniform float uPeelEpsilon;
+uniform float uFilterHighlights;
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vPosition;
 void main() {
+  float peelCoverage = 1.0;
   if (uPeelEnabled > 0.5) {
     float frontDepth = texture2D(uPeelDepthTexture, gl_FragCoord.xy / uPeelResolution).r;
-    if (gl_FragCoord.z <= frontDepth + uPeelEpsilon) discard;
+    float separation = gl_FragCoord.z - frontDepth - uPeelEpsilon;
+    float edgeWidth = max(fwidth(separation), 0.000001);
+    if (separation <= 0.0) discard;
+    if (uFilterHighlights > 0.5) peelCoverage = smoothstep(0.0, edgeWidth, separation);
   }
   vec3 normal = normalize(vNormal);
   vec3 view = normalize(vView);
@@ -121,6 +133,12 @@ void main() {
   wave += sin(vPosition.y * 2.6) * 0.45;
   float silver = pow(0.5 + 0.5 * sin(wave * 2.5), 8.0);
   float fine = pow(0.5 + 0.5 * sin(wave * 8.0), 28.0);
+  if (uFilterHighlights > 0.5) {
+    // Fade unresolved procedural bands toward their average brightness instead
+    // of letting subpixel highlights sparkle and break into dotted edges.
+    silver = mix(silver, 0.196381, smoothstep(0.35, 2.0, fwidth(wave * 2.5)));
+    fine = mix(fine, 0.106147, smoothstep(0.15, 1.0, fwidth(wave * 8.0)));
+  }
   vec3 lightStart = uLightStart + vec3(0.0, 0.0, uLightDepth);
   vec3 lightEnd = uLightEnd + vec3(0.0, 0.0, uLightDepth);
   vec3 axis = lightEnd - lightStart;
@@ -161,7 +179,7 @@ void main() {
     float coverage = max(sampleR.a, max(sampleG.a, sampleB.a));
     color = mix(color, refracted, clamp(uRefractionMix * coverage, 0.0, 1.0));
   }
-  gl_FragColor = vec4(color, 1.0);
+  gl_FragColor = vec4(color, peelCoverage);
 }`;
 
 const emitterVertexShader = `
@@ -221,6 +239,9 @@ export function LampCanvas(props: LampCanvasProps) {
     const neutralTexture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     neutralTexture.needsUpdate = true;
     const drawingBufferSize = new THREE.Vector2();
+    let finalTarget: THREE.WebGLRenderTarget | null = null;
+    let edgeMaterial: THREE.ShaderMaterial | null = null;
+    let edgePass: FullScreenQuad | null = null;
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
@@ -299,24 +320,35 @@ export function LampCanvas(props: LampCanvasProps) {
       const overscan = propsRef.current.hero && refraction?.enabled
         ? Math.ceil(width * Math.max(0, refraction.amount))
         : 0;
-      const visibleWidth = propsRef.current.hero ? Math.min(width, window.innerWidth + overscan * 2) : width;
+      const viewportWidth = document.documentElement.clientWidth;
+      const visibleWidth = propsRef.current.hero ? Math.min(width, viewportWidth + overscan * 2) : width;
       const visibleAspect = visibleWidth / height;
       camera.left = -visibleAspect;
       camera.right = visibleAspect;
       camera.top = 1;
       camera.bottom = -1;
       camera.zoom = Math.min(2 * aspect / (fittedWidth * 1.04), 2 / (fittedHeight * 1.04)) * (propsRef.current.hero ? propsRef.current.zoom ?? 1.8 : 1);
+      if (propsRef.current.hero && propsRef.current.cropEdges && model) {
+        camera.zoom = Math.max(camera.zoom, getMinimumHeroCropZoom({
+          modelWidth: fittedWidth,
+          canvasHeight: height,
+          viewportWidth,
+          anchorX: propsRef.current.anchorX ?? 50,
+          offsetX: propsRef.current.offsetX ?? 0,
+        }));
+      }
       camera.updateProjectionMatrix();
       const devicePixelRatio = window.devicePixelRatio || 1;
       const requestedPixelRatio = propsRef.current.mobile
         ? propsRef.current.mobilePixelRatio ?? 2.75
         : propsRef.current.desktopPixelRatio ?? (propsRef.current.hero ? 1.25 : 1.75);
       const pixelBudget = propsRef.current.mobile ? MOBILE_PIXEL_BUDGET : DESKTOP_PIXEL_BUDGET;
-      const basePixelRatio = Math.max(propsRef.current.fixedFraming ? 0.25 : 1, Math.min(devicePixelRatio, requestedPixelRatio, Math.sqrt(pixelBudget / (visibleWidth * height))));
+      const basePixelRatio = Math.max(propsRef.current.hero || propsRef.current.fixedFraming ? 0.25 : 1, Math.min(devicePixelRatio, requestedPixelRatio, Math.sqrt(pixelBudget / (visibleWidth * height))));
       // Studio supersampling is applied after the device preset so the quality
       // control can raise resolution beyond its usual performance cap.
+      const requestedRatio = basePixelRatio * THREE.MathUtils.clamp(propsRef.current.renderScale ?? 1, 0.5, 10);
       const pixelRatio = propsRef.current.renderScale === undefined ? basePixelRatio : Math.min(
-        basePixelRatio * THREE.MathUtils.clamp(propsRef.current.renderScale, 0.5, 2),
+        requestedRatio,
         Math.sqrt(12_000_000 / (visibleWidth * height)),
         renderer.capabilities.maxTextureSize / visibleWidth,
         renderer.capabilities.maxTextureSize / height,
@@ -325,7 +357,7 @@ export function LampCanvas(props: LampCanvasProps) {
       renderer.setSize(visibleWidth, height, false);
       if (propsRef.current.onRenderSize) {
         renderer.getDrawingBufferSize(drawingBufferSize);
-        propsRef.current.onRenderSize(drawingBufferSize.x, drawingBufferSize.y);
+        propsRef.current.onRenderSize(drawingBufferSize.x, drawingBufferSize.y, pixelRatio < requestedRatio - 0.001);
       }
       renderer.domElement.style.width = `${visibleWidth}px`;
       if (uniforms) (uniforms.uRefractionUvScale.value as THREE.Vector2).set(width / visibleWidth, 1);
@@ -462,6 +494,7 @@ export function LampCanvas(props: LampCanvasProps) {
           uPeelResolution: { value: new THREE.Vector2(1, 1) },
           uPeelEnabled: { value: 0 },
           uPeelEpsilon: { value: 0.0005 },
+          uFilterHighlights: { value: propsRef.current.filterHighlights ? 1 : 0 },
         };
         material = new THREE.ShaderMaterial({ vertexShader: chromeVertexShader, fragmentShader: chromeFragmentShader, uniforms, side: THREE.DoubleSide });
         if (emitter) {
@@ -564,7 +597,8 @@ export function LampCanvas(props: LampCanvasProps) {
         lastAnchorX = nextAnchorX;
         lastOffsetX = nextOffsetX;
         lastOffsetY = nextOffsetY;
-        placeModel();
+        if (propsRef.current.cropEdges) fit();
+        else placeModel();
       }
 
       if (propsRef.current.hero) {
@@ -584,6 +618,7 @@ export function LampCanvas(props: LampCanvasProps) {
         if (uniforms) {
           uniforms.uBloomAmount.value = propsRef.current.bloomAmount ?? 1.2;
           uniforms.uBloomThreshold.value = propsRef.current.bloomThreshold ?? 0.19;
+          uniforms.uFilterHighlights.value = propsRef.current.filterHighlights ? 1 : 0;
           const shader = propsRef.current.modelShader;
           lightColor.setHSL((shader?.lightHue ?? 255) / 360, shader?.lightSaturation ?? 0.28, 0.7);
           uniforms.uLightStrength.value = (shader?.lightStrength ?? 1.2) * (shader?.emission ?? 1.4);
@@ -618,6 +653,15 @@ export function LampCanvas(props: LampCanvasProps) {
       controls?.update();
       const refraction = propsRef.current.refraction;
       if (refractionTarget && uniforms && refraction?.enabled && refraction.mix > 0 && refraction.amount > 0) {
+        const samples = Math.min(renderer.capabilities.maxSamples, Math.max(0, Math.round(propsRef.current.refractionSamples ?? 0)));
+        if (refractionTarget.samples !== samples) {
+          refractionTarget.samples = samples;
+          refractionTarget.dispose();
+          if (behindTarget) {
+            behindTarget.samples = samples;
+            behindTarget.dispose();
+          }
+        }
         renderer.getDrawingBufferSize(drawingBufferSize);
         const quality = THREE.MathUtils.clamp(refraction.quality, 0.25, 1);
         const targetWidth = Math.max(1, Math.round(drawingBufferSize.x * quality));
@@ -656,7 +700,29 @@ export function LampCanvas(props: LampCanvasProps) {
         uniforms.uRefractionMix.value = 0;
         uniforms.uPeelEnabled.value = 0;
       }
-      renderer.render(scene, camera);
+      if (propsRef.current.postprocessAntialias) {
+        if (!finalTarget) {
+          finalTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true, stencilBuffer: false });
+          edgeMaterial = new THREE.ShaderMaterial({
+            uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms),
+            vertexShader: FXAAShader.vertexShader,
+            fragmentShader: FXAAShader.fragmentShader,
+            depthTest: false,
+            depthWrite: false,
+          });
+          edgePass = new FullScreenQuad(edgeMaterial);
+        }
+        renderer.getDrawingBufferSize(drawingBufferSize);
+        if (finalTarget.width !== drawingBufferSize.x || finalTarget.height !== drawingBufferSize.y) finalTarget.setSize(drawingBufferSize.x, drawingBufferSize.y);
+        edgeMaterial!.uniforms.tDiffuse.value = finalTarget.texture;
+        edgeMaterial!.uniforms.resolution.value.set(1 / drawingBufferSize.x, 1 / drawingBufferSize.y);
+        renderer.setRenderTarget(finalTarget);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        edgePass!.render(renderer);
+      } else {
+        renderer.render(scene, camera);
+      }
     };
     raf = requestAnimationFrame(render);
 
@@ -682,6 +748,9 @@ export function LampCanvas(props: LampCanvasProps) {
       refractionTarget?.dispose();
       behindTarget?.dispose();
       neutralTexture.dispose();
+      finalTarget?.dispose();
+      edgeMaterial?.dispose();
+      edgePass?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };

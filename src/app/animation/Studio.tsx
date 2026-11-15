@@ -6,20 +6,26 @@ import { DEFAULT_LAMP_APPEARANCE } from "@/lib/lamp-settings";
 
 const DEFAULTS = {
   ...DEFAULT_LAMP_APPEARANCE,
+  MODEL_EMISSION: 0,
   REFRACTION_AMOUNT: 0.1,
   REFRACTION_DISPERSION: 0.005,
   REFRACTION_MIX: 0.7,
   REFRACTION_LAYER_GAP: 0.0066,
-  RENDER_RESOLUTION: 100,
-  SIZE: 71,
-  POSITION_X: 0,
+  BLOOM_SIZE: 3,
+  RENDER_RESOLUTION: 200,
+  HIGH_DETAIL_MODEL: true,
+  REFRACTION_SAMPLES: 4,
+  FILTER_HIGHLIGHTS: true,
+  POSTPROCESS_AA: true,
+  SIZE: 100,
+  POSITION_X: -7,
   POSITION_Y: 0,
   ROTATION_X: 0,
   ROTATION_Y: -24,
   ROTATION_Z: 0,
   IDLE_FPS: 15,
-  POINTER_STRENGTH: 1.1,
-  POINTER_DRAG: 2.5,
+  POINTER_STRENGTH: 3,
+  POINTER_DRAG: 1,
 };
 type Settings = typeof DEFAULTS;
 type NumberKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
@@ -35,7 +41,7 @@ const GROUPS: { label: string; controls: Control[] }[] = [
     { key: "ROTATION_Z", label: "Rotation Z (degrees)", min: -180, max: 180, step: 1 },
   ] },
   { label: "Quality", controls: [
-    { key: "RENDER_RESOLUTION", label: "Canvas resolution (%)", min: 50, max: 200, step: 5 },
+    { key: "RENDER_RESOLUTION", label: "Canvas resolution (%)", min: 50, max: 1000, step: 5 },
     { key: "REFRACTION_QUALITY", label: "Refraction resolution", min: 0.25, max: 1, step: 0.05 },
   ] },
   { label: "Motion", controls: [
@@ -79,7 +85,7 @@ export default function AnimationStudio() {
   const [clean, setClean] = useState(false);
   const [copied, setCopied] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [renderSize, setRenderSize] = useState({ width: 0, height: 0 });
+  const [renderSize, setRenderSize] = useState({ width: 0, height: 0, limited: false });
   const exportRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function AnimationStudio() {
   }, []);
 
   const setNumber = (key: NumberKey, value: number) => setSettings(current => ({ ...current, [key]: value }));
-  const settingsExport = JSON.stringify({ page: "Animation studio", interaction: "pointer momentum", settings }, null, 2);
+  const settingsExport = JSON.stringify({ page: "Animation studio", interaction: "pointer momentum", rendering: settings.HIGH_DETAIL_MODEL ? "glb-full" : "glb-compact", settings }, null, 2);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(settingsExport);
@@ -125,13 +131,16 @@ export default function AnimationStudio() {
           ? `drop-shadow(0 0 ${settings.BLOOM_SIZE}px rgba(195,185,255,${Math.min(0.8, settings.BLOOM_AMOUNT * 0.45)}))` : undefined }}>
           <LampCanvas
             hero
-            variant="compact"
+            variant={settings.HIGH_DETAIL_MODEL ? "full" : "compact"}
             interaction="pointer"
             mobile={mobile || width <= 640}
             desktopPixelRatio={1.25}
             mobilePixelRatio={2.75}
             renderScale={settings.RENDER_RESOLUTION / 100}
-            onRenderSize={(renderWidth, renderHeight) => setRenderSize(current => current.width === renderWidth && current.height === renderHeight ? current : { width: renderWidth, height: renderHeight })}
+            refractionSamples={settings.REFRACTION_SAMPLES}
+            filterHighlights={settings.FILTER_HIGHLIGHTS}
+            postprocessAntialias={settings.POSTPROCESS_AA}
+            onRenderSize={(renderWidth, renderHeight, limited) => setRenderSize(current => current.width === renderWidth && current.height === renderHeight && current.limited === limited ? current : { width: renderWidth, height: renderHeight, limited })}
             fixedFraming
             rotation={settings.ROTATION_Z}
             rotationX={settings.ROTATION_X}
@@ -183,8 +192,22 @@ export default function AnimationStudio() {
                   className="mb-3 rounded border border-white/20 px-2 py-1 text-[11px] text-white/60">Reset composition</button>
               </>}
               {group.label === "Quality" && <div className="mb-3 text-[11px] leading-relaxed text-white/45">
-                <p>100% uses the current device preset. Higher canvas resolution adds detail and uses more graphics power. Refraction at 1 uses full canvas resolution.</p>
-                <p className="mt-1 tabular-nums" aria-live="polite">Rendering {renderSize.width} × {renderSize.height} px</p>
+                <p>100% uses the current device preset. The percentage scales width and height. Refraction at 1 uses full canvas resolution.</p>
+                <label className="mt-3 flex items-center gap-2 text-white/70"><input type="checkbox" checked={settings.HIGH_DETAIL_MODEL}
+                  onChange={event => setSettings(current => ({ ...current, HIGH_DETAIL_MODEL: event.target.checked }))} />Full-detail model</label>
+                <p className="mt-1">{settings.HIGH_DETAIL_MODEL ? "232,000 triangles · 4 MB" : "47,000 triangles · 0.9 MB"}</p>
+                <label className="mt-3 flex items-center justify-between gap-2 text-white/70">Refraction edge smoothing
+                  <select aria-label="Refraction edge smoothing" value={settings.REFRACTION_SAMPLES}
+                    onChange={event => setSettings(current => ({ ...current, REFRACTION_SAMPLES: Number(event.target.value) }))}
+                    className="rounded bg-zinc-900 p-1 text-white">
+                    <option value={0}>Off</option><option value={2}>2×</option><option value={4}>4×</option><option value={8}>8×</option>
+                  </select>
+                </label>
+                <p className="mt-1">Smooths the offscreen refraction layers. Maximum samples depend on the GPU.</p>
+                <label className="mt-3 flex items-center gap-2 text-white/70"><input type="checkbox" checked={settings.FILTER_HIGHLIGHTS}
+                  onChange={event => setSettings(current => ({ ...current, FILTER_HIGHLIGHTS: event.target.checked }))} />Filter fine highlights</label>
+                <label className="mt-3 flex items-center gap-2 text-white/70"><input type="checkbox" checked={settings.POSTPROCESS_AA}
+                  onChange={event => setSettings(current => ({ ...current, POSTPROCESS_AA: event.target.checked }))} />Final edge antialiasing</label>
               </div>}
               {group.label === "Motion" && <p className="mb-3 text-[11px] leading-relaxed text-white/45">Set idle speed to 0 for mouse-only motion. More spin drag stops the spin sooner.</p>}
               {group.label === "Refraction" && <div className="mb-3 space-y-2 text-xs text-white/70">
@@ -201,6 +224,10 @@ export default function AnimationStudio() {
                   </div>
                   <input id={control.key} type="range" min={control.min} max={control.max} step={control.step} value={settings[control.key]}
                     onChange={event => setNumber(control.key, event.target.valueAsNumber)} className="w-full accent-violet-300" />
+                  {control.key === "RENDER_RESOLUTION" && <div className="mt-1 text-[11px] leading-relaxed text-white/60" aria-live="polite">
+                    <p className="tabular-nums">Actual canvas: {renderSize.width.toLocaleString("en-US")} × {renderSize.height.toLocaleString("en-US")} px</p>
+                    {renderSize.limited && <p className="mt-1 text-amber-200/80">Resolution limit reached (12 megapixels or this GPU’s maximum).</p>}
+                  </div>}
                 </div>
               ))}
             </fieldset>
