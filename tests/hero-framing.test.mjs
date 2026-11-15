@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getHeroStageLayout, getMinimumHeroCropZoom, HERO_STAGE_ASPECT, HERO_EDGE_CROP_MARGIN } from '../src/lib/hero-framing.ts';
 
 test('keeps the laptop reference composition and scales its offset with ultrawide framing', () => {
@@ -12,6 +15,8 @@ test('keeps the laptop reference composition and scales its offset with ultrawid
     assert.ok(Math.abs(frame.offsetX / frame.width - laptop.offsetX / laptop.width) < 1e-10);
     assert.equal(frame.height, frame.width / HERO_STAGE_ASPECT);
   }
+  const uncappedLaptop = getHeroStageLayout(1707, 124, 4000, -140);
+  assert.ok(Math.abs(getHeroStageLayout(3440, 124, 4000, -140).width / 3440 - uncappedLaptop.width / 1707) < 1e-10);
 });
 
 test('preserves the existing phone stage and covers the viewport even with a small reference maximum', () => {
@@ -37,6 +42,37 @@ test('the camera crop hides both ends, including asymmetric anchors and horizont
         assert.ok(left <= -cropEdge + 1e-8, `${viewportWidth}px: left end visible`);
         assert.ok(right >= cropEdge - 1e-8, `${viewportWidth}px: right end visible`);
       }
+    }
+  }
+});
+
+test('the shipped compact sculpture keeps both ends cropped throughout its animation loop', async () => {
+  const file = await readFile(new URL('../public/models/pf-lamp-geometry-compact.glb', import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '');
+  const model = gltf.scene;
+  const emitter = model.getObjectByName('Cylinder008');
+  emitter?.removeFromParent();
+  model.position.sub(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()));
+  const group = new THREE.Group();
+  group.add(model);
+  group.rotation.z = Math.PI / 2;
+  const fitted = new THREE.Box3().setFromObject(group);
+  const modelWidth = fitted.max.x - fitted.min.x;
+  const centerX = (fitted.min.x + fitted.max.x) / 2;
+  const mixer = new THREE.AnimationMixer(model);
+  gltf.animations.forEach(clip => mixer.clipAction(clip).play());
+  const duration = gltf.animations[0].duration;
+  for (let sample = 0; sample <= 64; sample++) {
+    mixer.setTime(duration * sample / 64);
+    const bounds = new THREE.Box3().setFromObject(group);
+    for (const viewportWidth of [320, 430, 768, 1024, 1366, 1707, 1920, 2560, 3440, 3840, 5120]) {
+      const layout = getHeroStageLayout(viewportWidth, 124, 1820, -140);
+      const zoom = getMinimumHeroCropZoom({ modelWidth, canvasHeight: layout.height, viewportWidth, anchorX: 42.5, offsetX: layout.offsetX });
+      const pixelsPerUnit = layout.height * zoom / 2;
+      const shift = -centerX + 0.075 * modelWidth;
+      const left = (bounds.min.x + shift) * pixelsPerUnit + layout.offsetX;
+      const right = (bounds.max.x + shift) * pixelsPerUnit + layout.offsetX;
+      assert.ok(left <= -viewportWidth / 2 && right >= viewportWidth / 2, `visible end at ${viewportWidth}px, loop sample ${sample}`);
     }
   }
 });

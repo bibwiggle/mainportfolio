@@ -12,7 +12,7 @@ export function getHeroStageLayout(
 ) {
   const viewport = Math.max(1, viewportWidth);
   const wideScale = Math.max(1, viewport / HERO_REFERENCE_WIDTH);
-  const referenceWidth = Math.min(viewport * widthVw / 100, maximumWidth);
+  const referenceWidth = Math.min(Math.min(viewport, HERO_REFERENCE_WIDTH) * widthVw / 100, maximumWidth);
   const width = Math.max(referenceWidth * wideScale, viewport * (1 + HERO_EDGE_CROP_MARGIN * 2));
   return { width, height: width / HERO_STAGE_ASPECT, offsetX: horizontalOffset * wideScale };
 }
