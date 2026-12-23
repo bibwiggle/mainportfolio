@@ -29,7 +29,7 @@ const cover = (project: Project) => "/projects/" + project.slug + ".webp";
 const backgroundSettings: NoiseSettings = {
   density: 0.55, size: 1.75, brightness: 1.5, speed: 1.9,
   movement: 23, horizontal: 1.3, vertical: 2.7, flowScale: 2,
-  variation: 0.1, trails: 0.97, trailHueA: 211, trailHueB: 291,
+  variation: 0.1, trails: 0.92, trailHueA: 211, trailHueB: 291,
   trailSaturation: 45, trailIntensity: 1.4, trailSeparation: 1.4,
   radius: 10, strength: 0.9,
 };
@@ -221,8 +221,10 @@ export function ProjectGallery() {
 
   return (
     <section id="projects" className={styles.gallery} aria-labelledby="projects-title">
-      <div className={styles.noise}>
-        <InteractiveNoise settings={backgroundSettings} interactionParent />
+      <div className={styles.noiseBackdrop}>
+        <div className={styles.noise}>
+          <InteractiveNoise settings={backgroundSettings} interactionParent scrollParallax={0.25} />
+        </div>
       </div>
       <span id="fabrication" className={styles.marker} />
       <span id="visual-works" className={styles.marker} />

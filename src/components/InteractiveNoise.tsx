@@ -23,7 +23,11 @@ export type NoiseSettings = {
 };
 
 // A quiet field of moving points that parts around the pointer.
-export function InteractiveNoise({ settings, interactionParent = false }: { settings: NoiseSettings; interactionParent?: boolean }) {
+export function InteractiveNoise({ settings, interactionParent = false, scrollParallax = 0 }: {
+  settings: NoiseSettings;
+  interactionParent?: boolean;
+  scrollParallax?: number;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const settingsRef = useRef(settings);
   const redrawRef = useRef<(() => void) | null>(null);
@@ -36,7 +40,7 @@ export function InteractiveNoise({ settings, interactionParent = false }: { sett
   useEffect(() => {
     const canvas = canvasRef.current;
     const card = canvas?.parentElement;
-    const interactionTarget = interactionParent ? card?.parentElement : card;
+    const interactionTarget = interactionParent ? card?.closest("section") : card;
     const context = canvas?.getContext("2d");
     if (!canvas || !card || !context || !interactionTarget) return;
     const trailCanvas = document.createElement("canvas");
@@ -84,6 +88,9 @@ export function InteractiveNoise({ settings, interactionParent = false }: { sett
       const t = motionPreference.matches ? 0 : time * 0.00025 * speed;
       const radius = Math.min(width, height) * radiusPercent / 100;
       const count = Math.min(particles.length, Math.max(0, Math.round(width * height / 250 * density)));
+      const scrollOffset = !motionPreference.matches && height > 0
+        ? (window.scrollY * scrollParallax) % height
+        : 0;
 
       trailContext.globalCompositeOperation = "destination-out";
       trailContext.fillStyle = `rgba(0, 0, 0, ${motionPreference.matches ? 1 : 1 - trails})`;
@@ -94,6 +101,7 @@ export function InteractiveNoise({ settings, interactionParent = false }: { sett
         const phase = particle.phase * variation;
         let x = particle.x + Math.sin(particle.y * 0.012 * flowScale + phase + t) * movement * horizontal;
         let y = particle.y + Math.cos(particle.x * 0.01 * flowScale + phase - t) * movement * vertical;
+        if (scrollParallax && height > 0) y = ((y - scrollOffset) % height + height) % height;
         if (pointer) {
           const dx = x - pointer.x;
           const dy = y - pointer.y;
@@ -179,7 +187,7 @@ export function InteractiveNoise({ settings, interactionParent = false }: { sett
       interactionTarget.removeEventListener("pointercancel", leave);
       motionPreference.removeEventListener("change", start);
     };
-  }, [interactionParent]);
+  }, [interactionParent, scrollParallax]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full pointer-events-none bg-black" />;
 }
