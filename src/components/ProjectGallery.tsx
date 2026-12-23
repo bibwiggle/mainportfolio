@@ -268,8 +268,8 @@ export function ProjectGallery() {
           </LayoutGroup>
         </MotionConfig>
         <footer className={styles.footer}>
-          <a href="/fabrication">Fabrication archive <ArrowUpRight size={16} /></a>
-          <a href="/vjclips">Visual works archive <ArrowUpRight size={16} /></a>
+          <a href="https://www.instagram.com/bib_wig" target="_blank" rel="noopener noreferrer">Instagram <ArrowUpRight size={16} /></a>
+          <a href="https://www.linkedin.com/in/junu-lee/" target="_blank" rel="noopener noreferrer">LinkedIn <ArrowUpRight size={16} /></a>
           <a href="#top">Back to top <ArrowUp size={16} /></a>
         </footer>
       </div>
