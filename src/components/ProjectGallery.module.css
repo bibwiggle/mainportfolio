@@ -14,7 +14,17 @@
   top: 0;
 }
 
+.noise {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  margin-bottom: -100svh;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .container {
+  position: relative;
   width: min(91%, 1540px);
   margin-inline: auto;
   padding-block: clamp(68px, 6vw, 100px) 36px;

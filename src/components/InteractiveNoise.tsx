@@ -23,7 +23,7 @@ export type NoiseSettings = {
 };
 
 // A quiet field of moving points that parts around the pointer.
-export function InteractiveNoise({ settings }: { settings: NoiseSettings }) {
+export function InteractiveNoise({ settings, interactionParent = false }: { settings: NoiseSettings; interactionParent?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const settingsRef = useRef(settings);
   const redrawRef = useRef<(() => void) | null>(null);
@@ -36,8 +36,9 @@ export function InteractiveNoise({ settings }: { settings: NoiseSettings }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     const card = canvas?.parentElement;
+    const interactionTarget = interactionParent ? card?.parentElement : card;
     const context = canvas?.getContext("2d");
-    if (!canvas || !card || !context) return;
+    if (!canvas || !card || !context || !interactionTarget) return;
     const trailCanvas = document.createElement("canvas");
     const trailContext = trailCanvas.getContext("2d");
     if (!trailContext) return;
@@ -157,11 +158,11 @@ export function InteractiveNoise({ settings }: { settings: NoiseSettings }) {
       else cancelAnimationFrame(frame);
     });
     visibilityObserver.observe(card);
-    card.addEventListener("pointermove", move);
-    card.addEventListener("pointerdown", move);
-    card.addEventListener("pointerleave", leave);
-    card.addEventListener("pointerup", leave);
-    card.addEventListener("pointercancel", leave);
+    interactionTarget.addEventListener("pointermove", move);
+    interactionTarget.addEventListener("pointerdown", move);
+    interactionTarget.addEventListener("pointerleave", leave);
+    interactionTarget.addEventListener("pointerup", leave);
+    interactionTarget.addEventListener("pointercancel", leave);
     motionPreference.addEventListener("change", start);
     redrawRef.current = () => draw(performance.now());
     resize();
@@ -171,14 +172,14 @@ export function InteractiveNoise({ settings }: { settings: NoiseSettings }) {
       redrawRef.current = null;
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
-      card.removeEventListener("pointermove", move);
-      card.removeEventListener("pointerdown", move);
-      card.removeEventListener("pointerleave", leave);
-      card.removeEventListener("pointerup", leave);
-      card.removeEventListener("pointercancel", leave);
+      interactionTarget.removeEventListener("pointermove", move);
+      interactionTarget.removeEventListener("pointerdown", move);
+      interactionTarget.removeEventListener("pointerleave", leave);
+      interactionTarget.removeEventListener("pointerup", leave);
+      interactionTarget.removeEventListener("pointercancel", leave);
       motionPreference.removeEventListener("change", start);
     };
-  }, []);
+  }, [interactionParent]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full pointer-events-none bg-black" />;
 }

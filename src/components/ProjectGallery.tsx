@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Plus, X } from "lucide-re
 import Image from "next/image";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { projects, type Media, type Project } from "@/lib/projects";
+import { InteractiveNoise, type NoiseSettings } from "@/components/InteractiveNoise";
 import styles from "./ProjectGallery.module.css";
 
 const filters = [
@@ -24,6 +25,14 @@ function readLocation(): Route {
 
 const number = (n: number) => String(n).padStart(2, "0");
 const cover = (project: Project) => "/projects/" + project.slug + ".webp";
+
+const backgroundSettings: NoiseSettings = {
+  density: 0.55, size: 1.75, brightness: 1.5, speed: 1.9,
+  movement: 23, horizontal: 1.3, vertical: 2.7, flowScale: 2,
+  variation: 0.1, trails: 0.97, trailHueA: 211, trailHueB: 291,
+  trailSaturation: 45, trailIntensity: 1.4, trailSeparation: 1.4,
+  radius: 10, strength: 0.9,
+};
 
 function Thumbnail({ project }: { project: Project }) {
   const [preview, setPreview] = useState(false);
@@ -212,6 +221,9 @@ export function ProjectGallery() {
 
   return (
     <section id="projects" className={styles.gallery} aria-labelledby="projects-title">
+      <div className={styles.noise}>
+        <InteractiveNoise settings={backgroundSettings} interactionParent />
+      </div>
       <span id="fabrication" className={styles.marker} />
       <span id="visual-works" className={styles.marker} />
       <div className={styles.container}>
