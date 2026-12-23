@@ -106,18 +106,22 @@ export function AnimatedHeader({ navLinks, chromeSettings }: AnimatedHeaderProps
       >
         <ChromeNavBackground active={showHeader} settings={chromeSettings} />
         <nav aria-label="Main navigation" className="relative z-10 mx-auto flex gap-4 sm:gap-6">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              className={`${link.colorClass || "text-white"}
-                          hover:underline underline-offset-4
-                          rounded-sm font-normal sm:text-sm md:text-base lg:text-lg
-                          focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
-              href={link.href}
-            >
-              {link.label}
-            </Link>
-          ))}
+          {navLinks.map((link) => {
+            // Native fragment links also notify the homepage's gallery on hashchange.
+            const Anchor = link.href.startsWith("#") ? "a" : Link;
+            return (
+              <Anchor
+                key={link.href}
+                className={`${link.colorClass || "text-white"}
+                            hover:underline underline-offset-4
+                            rounded-sm font-normal sm:text-sm md:text-base lg:text-lg
+                            focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
+                href={link.href}
+              >
+                {link.label}
+              </Anchor>
+            );
+          })}
         </nav>
       </motion.header>
     </>
