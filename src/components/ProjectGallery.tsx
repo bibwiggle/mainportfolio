@@ -3,9 +3,11 @@
 import { LayoutGroup, MotionConfig, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Plus, X } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { projects, type Media, type Project } from "@/lib/projects";
 import { InteractiveNoise, type NoiseSettings } from "@/components/InteractiveNoise";
+import { useProjectFrames } from "./ProjectFrame";
+import type { GallerySettings } from "@/lib/gallery-settings";
 import styles from "./ProjectGallery.module.css";
 
 const filters = [
@@ -120,10 +122,18 @@ function ProjectDetail({ project }: { project: Project }) {
   );
 }
 
-export function ProjectGallery() {
+export function ProjectGallery({ settings }: { settings: GallerySettings }) {
   const [{ filter, slug, origin }, setRoute] = useState<Route>({ filter: "projects" });
   const [columns, setColumns] = useState(3);
   const grid = useRef<HTMLDivElement>(null);
+  const frames = useProjectFrames(grid, settings);
+  const noise = useMemo(() => ({
+    ...backgroundSettings,
+    density: settings.BACKGROUND_DENSITY,
+    size: settings.BACKGROUND_SIZE,
+    speed: settings.BACKGROUND_SPEED,
+    trails: settings.BACKGROUND_TRAILS,
+  }), [settings.BACKGROUND_DENSITY, settings.BACKGROUND_SIZE, settings.BACKGROUND_SPEED, settings.BACKGROUND_TRAILS]);
   const returnTo = useRef<{ slug: string; y: number; hash: string; width: number } | null>(null);
   const reduced = useReducedMotion();
   const items = projects.filter(item => filter === "projects" || item.category === filter);
@@ -210,7 +220,8 @@ export function ProjectGallery() {
   useEffect(() => {
     if (!active) return;
     function keydown(event: KeyboardEvent) {
-      if (event.target instanceof HTMLVideoElement || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof HTMLVideoElement || event.altKey || event.ctrlKey || event.metaKey ||
+        (event.target instanceof Element && event.target.closest("[data-tweaker]"))) return;
       if (event.key === "Escape") close();
       if (event.key === "ArrowRight") step(1);
       if (event.key === "ArrowLeft") step(-1);
@@ -222,8 +233,8 @@ export function ProjectGallery() {
   return (
     <section id="projects" className={styles.gallery} aria-labelledby="projects-title">
       <div className={styles.noiseBackdrop}>
-        <div className={styles.noise}>
-          <InteractiveNoise settings={backgroundSettings} interactionParent scrollParallax={0.25} />
+        <div className={styles.noise} style={{ opacity: settings.BACKGROUND_OPACITY, filter: `blur(${settings.BACKGROUND_BLUR}px)` }}>
+          <InteractiveNoise settings={noise} interactionParent scrollParallax={settings.BACKGROUND_PARALLAX} onDraw={frames.onDraw} />
         </div>
       </div>
       <span id="fabrication" className={styles.marker} />
@@ -239,7 +250,13 @@ export function ProjectGallery() {
         </div>
         <MotionConfig reducedMotion="user" transition={{ duration: 0.47, ease: [0.22, 1, 0.36, 1] }}>
           <LayoutGroup id="projects">
-            <div className={styles.grid} ref={grid}>
+            <div className={styles.grid} ref={grid} style={{
+              "--desktop-width": settings.FRAME_WIDTH + "px",
+              "--phone-width": settings.MOBILE_FRAME_WIDTH + "px",
+              "--card-radius": settings.FRAME_RADIUS + "px",
+              "--frame-gap": settings.FRAME_GAP + "px",
+            } as CSSProperties}>
+              <canvas className={styles.frames} ref={frames.canvas} aria-hidden="true" />
               {ordered.map(project => {
                 const expanded = active === project;
                 return (
@@ -263,6 +280,13 @@ export function ProjectGallery() {
                       </>
                     ) : (
                       <a id={"card-" + project.slug} href={"#" + filter + "/" + project.slug}
+                        onPointerMove={event => {
+                          if (reduced || event.pointerType !== "mouse") return;
+                          const card = event.currentTarget;
+                          const rect = card.getBoundingClientRect();
+                          card.style.setProperty("--light-x", `${event.clientX - rect.left}px`);
+                          card.style.setProperty("--light-y", `${event.clientY - rect.top}px`);
+                        }}
                         onClick={event => open(event, project)} aria-expanded="false">
                         <Thumbnail project={project} />
                         <div className={styles.caption}>
@@ -273,6 +297,7 @@ export function ProjectGallery() {
                               " · " + project.media.length + " clips"}
                           </p>
                         </div>
+                        <span className={styles.frame} data-glass aria-hidden="true" />
                       </a>
                     )}
                   </motion.article>

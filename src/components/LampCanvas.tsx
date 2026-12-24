@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { getMinimumHeroCropZoom } from "@/lib/hero-framing";
+import { refractionGLSL } from "@/lib/refraction";
 
 type LampCanvasProps = {
   variant?: "compact" | "lite" | "full";
@@ -100,13 +101,8 @@ uniform float uReflectionStrength;
 uniform float uHighlightSharpness;
 uniform float uBandStrength;
 uniform float uFresnelStrength;
-uniform sampler2D uRefractionTexture;
+${refractionGLSL}
 uniform vec2 uResolution;
-uniform vec2 uRefractionUvScale;
-uniform float uRefractionIor;
-uniform float uRefractionAmount;
-uniform float uRefractionDispersion;
-uniform float uRefractionMix;
 uniform sampler2D uPeelDepthTexture;
 uniform vec2 uPeelResolution;
 uniform float uPeelEnabled;
@@ -161,23 +157,8 @@ void main() {
   color = mix(color, vec3(1.0, 1.0, 1.0), clamp(smoothstep(uBloomThreshold, max(0.95, uBloomThreshold + 0.01), light) * uBloomAmount, 0.0, 1.0));
   color += uLightColor * cylinderLight * 0.35;
   if (uRefractionMix > 0.001) {
-    // The first pass supplies the chrome scene. Bend its screen-space image
-    // with separate IORs for red, green and blue, as in Heckel's FBO method.
-    vec3 incident = -view;
     vec3 faceNormal = gl_FrontFacing ? normal : -normal;
-    float iorR = max(1.0, uRefractionIor - uRefractionDispersion);
-    float iorG = max(1.0, uRefractionIor);
-    float iorB = max(1.0, uRefractionIor + uRefractionDispersion);
-    vec2 shiftR = (refract(incident, faceNormal, 1.0 / iorR).xy - incident.xy) * uRefractionAmount * uRefractionUvScale;
-    vec2 shiftG = (refract(incident, faceNormal, 1.0 / iorG).xy - incident.xy) * uRefractionAmount * uRefractionUvScale;
-    vec2 shiftB = (refract(incident, faceNormal, 1.0 / iorB).xy - incident.xy) * uRefractionAmount * uRefractionUvScale;
-    vec2 uv = gl_FragCoord.xy / uResolution;
-    vec4 sampleR = texture2D(uRefractionTexture, clamp(uv + shiftR, 0.0, 1.0));
-    vec4 sampleG = texture2D(uRefractionTexture, clamp(uv + shiftG, 0.0, 1.0));
-    vec4 sampleB = texture2D(uRefractionTexture, clamp(uv + shiftB, 0.0, 1.0));
-    vec3 refracted = vec3(sampleR.r, sampleG.g, sampleB.b);
-    float coverage = max(sampleR.a, max(sampleG.a, sampleB.a));
-    color = mix(color, refracted, clamp(uRefractionMix * coverage, 0.0, 1.0));
+    color = refractRGB(color, gl_FragCoord.xy / uResolution, -view, faceNormal);
   }
   gl_FragColor = vec4(color, peelCoverage);
 }`;
