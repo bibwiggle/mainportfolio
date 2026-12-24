@@ -18,6 +18,11 @@ body {
   to { transform: translate3d(0, var(--hero-scroll-end, 0px), 0); }
 }
 
+/* Keep the in-shader glow without blurring a large composited layer every frame. */
+html[data-effects="light"] .hero-sculpture-position > div {
+  filter: none !important;
+}
+
 @supports (animation-timeline: scroll(root block)) {
   .hero-sculpture-position[data-scroll-position="native"] {
     animation-name: hero-sculpture-scroll;

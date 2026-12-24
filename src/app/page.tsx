@@ -7,6 +7,7 @@ import { DEFAULTS, type Cfg } from "./home-settings";
 import { HomeTweaker } from "./HomeTweaker";
 import { getHeroStageLayout } from "@/lib/hero-framing";
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 
 function isMobileDevice() {
   return /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)
@@ -31,6 +32,7 @@ export default function Page() {
   const textRef = useRef<HTMLDivElement>(null);
   const [animationTop, setAnimationTop] = useState(500);
   const [modelTopInset, setModelTopInset] = useState(0);
+  const [still, setStill] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
   const [heroVisible, setHeroVisible] = useState(true);
 
@@ -202,60 +204,72 @@ export default function Page() {
 
         {/* Right panel */}
         <div ref={rightPanelRef} className="hero-sculpture-position absolute left-1/2" style={{ top: animationTop, width: animationWidth, height: animationHeight, marginLeft: -animationWidth / 2, zIndex: 2, willChange: "transform" }}>
-          <div className="h-full w-full" style={{ filter: cfg.BLOOM_AMOUNT > 0 && cfg.BLOOM_SIZE > 0 ? `drop-shadow(0 0 ${cfg.BLOOM_SIZE}px rgba(195,185,255,${Math.min(0.8, cfg.BLOOM_AMOUNT * 0.45)}))` : undefined }}>
-            <LampCanvas
-              hero
-              cropEdges
-              variant={compareLite ? "lite" : "compact"}
-              visible={heroVisible}
-              mobile={usePhoneRendering}
-              desktopPixelRatio={cfg.RENDER_PIXEL_RATIO}
-              mobilePixelRatio={cfg.MOBILE_RENDER_PIXEL_RATIO}
-              rotation={cfg.RIGHT_ROTATION}
-              zoom={modelZoom}
-              anchorX={cfg.MODEL_ANCHOR_X}
-              offsetX={modelOffsetX}
-              scrollSpeed={cfg.SCROLL_SPEED}
-              idleFps={cfg.IDLE_FPS}
-              scrubLagMs={cfg.SCRUB_LAG_MS}
-              bloomAmount={cfg.BLOOM_AMOUNT}
-              bloomThreshold={cfg.BLOOM_THRESHOLD}
-              refraction={{
-                enabled: cfg.REFRACTION_ENABLED,
-                intermesh: cfg.REFRACTION_INTERMESH,
-                ior: cfg.REFRACTION_IOR,
-                amount: cfg.REFRACTION_AMOUNT,
-                dispersion: cfg.REFRACTION_DISPERSION,
-                mix: cfg.REFRACTION_MIX,
-                quality: usePhoneRendering ? cfg.MOBILE_REFRACTION_QUALITY : cfg.REFRACTION_QUALITY,
-                layerGap: cfg.REFRACTION_LAYER_GAP,
-              }}
-              modelShader={{
-                emission: cfg.MODEL_EMISSION,
-                lightStrength: cfg.MODEL_LIGHT_STRENGTH,
-                lightReach: cfg.MODEL_LIGHT_REACH,
-                lightDepth: cfg.MODEL_LIGHT_DEPTH,
-                lightHue: cfg.MODEL_LIGHT_HUE,
-                lightSaturation: cfg.MODEL_LIGHT_SATURATION,
-                reflectionStrength: cfg.MODEL_REFLECTION_STRENGTH,
-                highlightSharpness: cfg.MODEL_HIGHLIGHT_SHARPNESS,
-                bandStrength: cfg.MODEL_BAND_STRENGTH,
-                fresnelStrength: cfg.MODEL_FRESNEL_STRENGTH,
-              }}
-              meshVisibility={{
-                Cylinder008: cylinderVisible,
-                Plane: cfg.MESH_PLANE,
-                Plane014: cfg.MESH_PLANE_014,
-                Plane015: cfg.MESH_PLANE_015,
-                Plane016: cfg.MESH_PLANE_016,
-                Plane001: cfg.MESH_PLANE_001,
-                Plane002: cfg.MESH_PLANE_002,
-                Plane003: cfg.MESH_PLANE_003,
-                Plane017: cfg.MESH_PLANE_017,
-              }}
-              onVisualTopInset={setModelTopInset}
-            />
-          </div>
+          {still ? (
+            // The glow is baked into the still. Align the first bright edge with the bio gap.
+            <Image src="/projects/mercury-hero.webp" width={1710} height={524} alt="" unoptimized
+              className="relative -top-[22%] h-full w-full" />
+          ) : (
+            <div className="h-full w-full" style={{ filter: cfg.BLOOM_AMOUNT > 0 && cfg.BLOOM_SIZE > 0 ? `drop-shadow(0 0 ${cfg.BLOOM_SIZE}px rgba(195,185,255,${Math.min(0.8, cfg.BLOOM_AMOUNT * 0.45)}))` : undefined }}>
+              <LampCanvas
+                hero
+                cropEdges
+                variant={compareLite ? "lite" : "compact"}
+                visible={heroVisible}
+                mobile={usePhoneRendering}
+                desktopPixelRatio={cfg.RENDER_PIXEL_RATIO}
+                mobilePixelRatio={cfg.MOBILE_RENDER_PIXEL_RATIO}
+                rotation={cfg.RIGHT_ROTATION}
+                zoom={modelZoom}
+                anchorX={cfg.MODEL_ANCHOR_X}
+                offsetX={modelOffsetX}
+                scrollSpeed={cfg.SCROLL_SPEED}
+                idleFps={cfg.IDLE_FPS}
+                scrubLagMs={cfg.SCRUB_LAG_MS}
+                bloomAmount={cfg.BLOOM_AMOUNT}
+                bloomThreshold={cfg.BLOOM_THRESHOLD}
+                refraction={{
+                  enabled: cfg.REFRACTION_ENABLED,
+                  intermesh: cfg.REFRACTION_INTERMESH,
+                  ior: cfg.REFRACTION_IOR,
+                  amount: cfg.REFRACTION_AMOUNT,
+                  dispersion: cfg.REFRACTION_DISPERSION,
+                  mix: cfg.REFRACTION_MIX,
+                  quality: usePhoneRendering ? cfg.MOBILE_REFRACTION_QUALITY : cfg.REFRACTION_QUALITY,
+                  layerGap: cfg.REFRACTION_LAYER_GAP,
+                }}
+                modelShader={{
+                  emission: cfg.MODEL_EMISSION,
+                  lightStrength: cfg.MODEL_LIGHT_STRENGTH,
+                  lightReach: cfg.MODEL_LIGHT_REACH,
+                  lightDepth: cfg.MODEL_LIGHT_DEPTH,
+                  lightHue: cfg.MODEL_LIGHT_HUE,
+                  lightSaturation: cfg.MODEL_LIGHT_SATURATION,
+                  reflectionStrength: cfg.MODEL_REFLECTION_STRENGTH,
+                  highlightSharpness: cfg.MODEL_HIGHLIGHT_SHARPNESS,
+                  bandStrength: cfg.MODEL_BAND_STRENGTH,
+                  fresnelStrength: cfg.MODEL_FRESNEL_STRENGTH,
+                }}
+                meshVisibility={{
+                  Cylinder008: cylinderVisible,
+                  Plane: cfg.MESH_PLANE,
+                  Plane014: cfg.MESH_PLANE_014,
+                  Plane015: cfg.MESH_PLANE_015,
+                  Plane016: cfg.MESH_PLANE_016,
+                  Plane001: cfg.MESH_PLANE_001,
+                  Plane002: cfg.MESH_PLANE_002,
+                  Plane003: cfg.MESH_PLANE_003,
+                  Plane017: cfg.MESH_PLANE_017,
+                }}
+                onVisualTopInset={setModelTopInset}
+                onModelStatus={status => {
+                  if (status === "unavailable") {
+                    setModelTopInset(0);
+                    setStill(true);
+                  }
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 

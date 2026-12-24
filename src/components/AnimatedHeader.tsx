@@ -18,7 +18,7 @@ interface AnimatedHeaderProps {
 export function AnimatedHeader({ navLinks, chromeSettings }: AnimatedHeaderProps) {
   const [isAtTop, setIsAtTop] = useState(true);
   const [showHeader, setShowHeader] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+  const lastScrollY = useRef(0);
   const [isScrollingUp, setIsScrollingUp] = useState(false);
 
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,12 +41,12 @@ export function AnimatedHeader({ navLinks, chromeSettings }: AnimatedHeaderProps
     } else {
       setIsAtTop(false);
 
-      if (scrollY < lastScrollY) {
+      if (scrollY < lastScrollY.current) {
         // Scrolling up
         setIsScrollingUp(true);
         setShowHeader(true);
         clearHideTimer();
-      } else if (scrollY > lastScrollY && scrollY > 5) {
+      } else if (scrollY > lastScrollY.current && scrollY > 5) {
         // Scrolling down — ignore tiny snapback from overscroll
         setIsScrollingUp(false);
         if (showHeader) {
@@ -58,14 +58,15 @@ export function AnimatedHeader({ navLinks, chromeSettings }: AnimatedHeaderProps
       }
     }
 
-    setLastScrollY(scrollY);
-  }, [lastScrollY, showHeader]);
+    lastScrollY.current = scrollY;
+  }, [showHeader]);
 
   useEffect(() => {
     handleScroll();
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      clearHideTimer();
     };
   }, [handleScroll]);
 

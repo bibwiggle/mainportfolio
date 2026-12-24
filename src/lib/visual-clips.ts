@@ -10,7 +10,7 @@ export const clips = [
   { id: "vj-1", type: "youtube", videoId: "kThJ-WOY3SI", title: "TouchDesigner Study #02" },
   { id: "vj-4", type: "youtube", videoId: "rG-gCH8Vhus", title: "TouchDesigner Study #01" },
   { id: "vj-5", type: "youtube", videoId: "vlvMBKK9rqE", title: "Canopy of Light", description: "Tree projection mapping in Fort Tryon Park, made with TouchDesigner." },
-  { id: "vj-6", type: "youtube", videoId: "Dxh-egyEjxM", title: "Spiritual Mercury — Visual Artifacts", description: "A visual study using MediaPipe, TouchDesigner, and Ableton." },
+  { id: "vj-6", type: "youtube", videoId: "Dxh-egyEjxM", title: "Spiritual Mercury — Visual Artifacts", description: "I used TouchDesigner and MediaPipe to morph the Spiritual Mercury 3D model in real time and connected the visuals to Ableton Live." },
   { id: "vj-7", type: "youtube", videoId: "v8VdSTnSmL4", title: "Ceiling Constellations", description: "A particle simulation projected onto my apartment ceiling, controlled with MediaPipe in TouchDesigner." },
   { id: "vj-8", type: "youtube", videoId: "-Kx1qlzHYl4", title: "Mercer Labs — Promo", description: "Promotional visuals made with Resolume." },
   { id: "vj-9", type: "youtube", videoId: "J2KjAoztyIA", title: "Resolume Study #01" },

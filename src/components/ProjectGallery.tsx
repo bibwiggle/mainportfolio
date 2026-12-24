@@ -3,9 +3,11 @@
 import { LayoutGroup, MotionConfig, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Plus, X } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { projects, type Media, type Project } from "@/lib/projects";
-import { InteractiveNoise, type NoiseSettings } from "@/components/InteractiveNoise";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { projects, type Project } from "@/lib/projects";
+import { getRenderProfile } from "@/lib/render-profile";
+import { ProjectParticles, frameVariables } from "./ProjectParticles";
+import { ProjectMedia } from "./ProjectMedia";
 import { useProjectFrames } from "./ProjectFrame";
 import type { GallerySettings } from "@/lib/gallery-settings";
 import styles from "./ProjectGallery.module.css";
@@ -28,14 +30,6 @@ function readLocation(): Route {
 const number = (n: number) => String(n).padStart(2, "0");
 const cover = (project: Project) => "/projects/" + project.slug + ".webp";
 
-const backgroundSettings: NoiseSettings = {
-  density: 0.55, size: 1.75, brightness: 1.5, speed: 1.9,
-  movement: 23, horizontal: 1.3, vertical: 2.7, flowScale: 2,
-  variation: 0.1, trails: 0.92, trailHueA: 211, trailHueB: 291,
-  trailSaturation: 45, trailIntensity: 1.4, trailSeparation: 1.4,
-  radius: 10, strength: 0.9,
-};
-
 function Thumbnail({ project }: { project: Project }) {
   const [preview, setPreview] = useState(false);
   const reduced = useReducedMotion();
@@ -45,7 +39,7 @@ function Thumbnail({ project }: { project: Project }) {
       layoutId={"media-" + project.slug}
       className={styles.cover}
       onPointerEnter={event => {
-        if (event.pointerType === "mouse" && !reduced) setPreview(true);
+        if (event.pointerType === "mouse" && !reduced && getRenderProfile().name !== "light") setPreview(true);
       }}
       onPointerLeave={() => setPreview(false)}
     >
@@ -58,34 +52,13 @@ function Thumbnail({ project }: { project: Project }) {
   );
 }
 
-function Player({ media, title, reduced }: { media: Media; title: string; reduced: boolean }) {
-  const label = title + " — " + media.title;
-  if (media.type === "local") {
-    return <video aria-label={label} src={media.src} controls playsInline muted autoPlay={!reduced} loop />;
-  }
-  return (
-    <iframe
-      title={label}
-      src={"https://www.youtube.com/embed/" + media.videoId + "?rel=0&playsinline=1&mute=1&autoplay=" + (reduced ? 0 : 1)}
-      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-      allowFullScreen
-    />
-  );
-}
-
 function ProjectDetail({ project }: { project: Project }) {
   const [index, setIndex] = useState(0);
-  const reduced = useReducedMotion();
   const media = project.media[index];
-
   return (
     <div className={styles.detail}>
-      <motion.div className={styles.stage} layoutId={"media-" + project.slug}>
-        <Image src={cover(project)} alt="" fill unoptimized />
-        <div className={styles.player} key={index}>
-          <Player media={media} title={project.title} reduced={!!reduced} />
-        </div>
-      </motion.div>
+      <ProjectMedia items={project.media} title={project.title} layoutId={"media-" + project.slug}
+        index={index} onSelect={setIndex} />
       <div className={styles.notes}>
         <p className={styles.type}>{project.discipline}</p>
         <h3 id="active-project">{project.title}</h3>
@@ -94,15 +67,6 @@ function ProjectDetail({ project }: { project: Project }) {
             <p>{project.concept}</p>
             <p>{project.process}</p>
           </>
-        )}
-        {project.media.length > 1 && (
-          <div className={styles.clips} role="group" aria-label="Choose a video">
-            {project.media.map((clip, i) => (
-              <button key={clip.title} aria-pressed={index === i} onClick={() => setIndex(i)}>
-                {clip.title.replace("TouchDesigner Study ", "").replace("Spiritual Mercury — ", "")}
-              </button>
-            ))}
-          </div>
         )}
         <div aria-live="polite">
           {media.description && <p>{media.description}</p>}
@@ -127,13 +91,6 @@ export function ProjectGallery({ settings }: { settings: GallerySettings }) {
   const [columns, setColumns] = useState(3);
   const grid = useRef<HTMLDivElement>(null);
   const frames = useProjectFrames(grid, settings);
-  const noise = useMemo(() => ({
-    ...backgroundSettings,
-    density: settings.BACKGROUND_DENSITY,
-    size: settings.BACKGROUND_SIZE,
-    speed: settings.BACKGROUND_SPEED,
-    trails: settings.BACKGROUND_TRAILS,
-  }), [settings.BACKGROUND_DENSITY, settings.BACKGROUND_SIZE, settings.BACKGROUND_SPEED, settings.BACKGROUND_TRAILS]);
   const returnTo = useRef<{ slug: string; y: number; hash: string; width: number } | null>(null);
   const reduced = useReducedMotion();
   const items = projects.filter(item => filter === "projects" || item.category === filter);
@@ -234,7 +191,7 @@ export function ProjectGallery({ settings }: { settings: GallerySettings }) {
     <section id="projects" className={styles.gallery} aria-labelledby="projects-title">
       <div className={styles.noiseBackdrop}>
         <div className={styles.noise} style={{ opacity: settings.BACKGROUND_OPACITY, filter: `blur(${settings.BACKGROUND_BLUR}px)` }}>
-          <InteractiveNoise settings={noise} interactionParent scrollParallax={settings.BACKGROUND_PARALLAX} onDraw={frames.onDraw} />
+          <ProjectParticles settings={settings} onDraw={frames.onDraw} />
         </div>
       </div>
       <span id="fabrication" className={styles.marker} />
@@ -250,12 +207,7 @@ export function ProjectGallery({ settings }: { settings: GallerySettings }) {
         </div>
         <MotionConfig reducedMotion="user" transition={{ duration: 0.47, ease: [0.22, 1, 0.36, 1] }}>
           <LayoutGroup id="projects">
-            <div className={styles.grid} ref={grid} style={{
-              "--desktop-width": settings.FRAME_WIDTH + "px",
-              "--phone-width": settings.MOBILE_FRAME_WIDTH + "px",
-              "--card-radius": settings.FRAME_RADIUS + "px",
-              "--frame-gap": settings.FRAME_GAP + "px",
-            } as CSSProperties}>
+            <div className={styles.grid} ref={grid} style={frameVariables(settings)}>
               <canvas className={styles.frames} ref={frames.canvas} aria-hidden="true" />
               {ordered.map(project => {
                 const expanded = active === project;
@@ -271,7 +223,7 @@ export function ProjectGallery({ settings }: { settings: GallerySettings }) {
                     {expanded ? (
                       <>
                         <div className={styles.tools}>
-                          <span>{number(index + 1)} / {number(items.length)}</span>
+                          <span>Project {number(index + 1)} / {number(items.length)}</span>
                           <button onClick={() => step(-1)} aria-label="Previous project"><ArrowLeft /></button>
                           <button onClick={() => step(1)} aria-label="Next project"><ArrowRight /></button>
                           <button onClick={close} aria-label="Close project"><X /></button>

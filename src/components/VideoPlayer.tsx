@@ -10,6 +10,9 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId, label }) => {
   const [playing, setPlaying] = useState(false);
   const [thumbnailQuality, setThumbnailQuality] = useState(0);
   const thumbnailSizes = ["maxresdefault", "sddefault", "hqdefault"];
+  const nextQuality = () => {
+    if (thumbnailQuality < thumbnailSizes.length - 1) setThumbnailQuality(thumbnailQuality + 1);
+  };
 
   if (playing) {
     return (
@@ -33,20 +36,20 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId, label }) => {
       {/* Thumbnail */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        ref={image => {
+          // A placeholder can finish loading before hydration attaches onLoad.
+          if (image?.complete && image.naturalWidth <= 120) nextQuality();
+        }}
         src={`https://img.youtube.com/vi/${videoId}/${thumbnailSizes[thumbnailQuality]}.jpg`}
+        loading="lazy"
+        decoding="async"
         alt="Video thumbnail"
         className="w-full h-full object-cover bg-black"
         onLoad={(e) => {
           // YouTube sometimes returns a tiny placeholder instead of a 404.
-          if (e.currentTarget.naturalWidth <= 120 && thumbnailQuality < thumbnailSizes.length - 1) {
-            setThumbnailQuality(thumbnailQuality + 1);
-          }
+          if (e.currentTarget.naturalWidth <= 120) nextQuality();
         }}
-        onError={() => {
-          if (thumbnailQuality < thumbnailSizes.length - 1) {
-            setThumbnailQuality(thumbnailQuality + 1);
-          }
-        }}
+        onError={nextQuality}
       />
 
       {/* Dark overlay on hover */}

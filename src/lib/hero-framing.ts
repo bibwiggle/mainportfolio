@@ -4,6 +4,17 @@ export const HERO_REFERENCE_WIDTH = 1707;
 export const HERO_STAGE_ASPECT = 2778 / 800;
 export const HERO_EDGE_CROP_MARGIN = 0.025;
 
+// Bending the light uses the long axis of the unrotated model for its fit.
+// The mounting collars start at 95% of the half-length. Account for their
+// radius too, since the inside edge of a tilted collar is closer to center.
+export function getStudyFraming(width: number, height: number) {
+  const aspect = Math.max(1, width) / Math.max(1, height);
+  const angle = Math.min(Math.atan(0.68 * aspect), Math.PI / 4);
+  const clearLength = 0.92 * Math.cos(angle) - 0.18 * Math.sin(angle);
+  // LampCanvas fixed framing fits the horizontal model with 4% padding.
+  return { rotation: -angle * 180 / Math.PI, zoom: 1.04 / (aspect * clearLength) };
+}
+
 export function getHeroStageLayout(
   viewportWidth: number,
   widthVw: number,

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { getHeroStageLayout, getMinimumHeroCropZoom, HERO_STAGE_ASPECT, HERO_EDGE_CROP_MARGIN } from '../src/lib/hero-framing.ts';
+import { getHeroStageLayout, getMinimumHeroCropZoom, getStudyFraming, HERO_STAGE_ASPECT, HERO_EDGE_CROP_MARGIN } from '../src/lib/hero-framing.ts';
 
 test('keeps the laptop reference composition and scales its offset with ultrawide framing', () => {
   const laptop = getHeroStageLayout(1707, 124, 1820, -140);
@@ -73,6 +73,44 @@ test('the shipped compact sculpture keeps both ends cropped throughout its anima
       const left = (bounds.min.x + shift) * pixelsPerUnit + layout.offsetX;
       const right = (bounds.max.x + shift) * pixelsPerUnit + layout.offsetX;
       assert.ok(left <= -viewportWidth / 2 && right >= viewportWidth / 2, `visible end at ${viewportWidth}px, loop sample ${sample}`);
+    }
+  }
+});
+
+test('the diagonal interactive study crops the gear mounts through a full turn', async () => {
+  const file = await readFile(new URL('../public/models/pf-lamp-geometry-compact.glb', import.meta.url));
+  const { scene, animations } = await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '');
+  scene.getObjectByName('Cylinder008').removeFromParent();
+  scene.position.sub(new THREE.Box3().setFromObject(scene).getCenter(new THREE.Vector3()));
+  const box = new THREE.Box3().setFromObject(scene);
+  const length = box.max.y - box.min.y;
+  const diameter = box.max.x - box.min.x;
+  const mixer = new THREE.AnimationMixer(scene);
+  animations.forEach(clip => mixer.clipAction(clip).play());
+  const mounts = [];
+  const point = new THREE.Vector3();
+  scene.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      if (Math.abs(point.y) >= 0.95 * length / 2) mounts.push({ mesh, i });
+    }
+  });
+  assert.ok(mounts.length > 0);
+  for (const [width, height] of [[276, 456], [339, 506], [432, 533], [528, 480], [702, 420], [710, 330]]) {
+    const { rotation, zoom } = getStudyFraming(width, height);
+    const angle = THREE.MathUtils.degToRad(rotation);
+    assert.ok(rotation < -15 && rotation >= -45);
+    const scale = Math.min(width / length, height / diameter) * zoom / 1.04;
+    for (let sample = 0; sample < 32; sample++) {
+      mixer.setTime(animations[0].duration * sample / 32);
+      scene.updateMatrixWorld();
+      for (const { mesh, i } of mounts) {
+        point.fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(mesh.matrixWorld);
+        const y = (point.x * Math.sin(angle) + point.y * Math.cos(angle)) * scale;
+        assert.ok(Math.abs(y) > height / 2, `visible fitting at ${width}×${height}, sample ${sample}`);
+      }
     }
   }
 });

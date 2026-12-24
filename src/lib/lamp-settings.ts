@@ -26,3 +26,24 @@ export const DEFAULT_LAMP_APPEARANCE = {
 export const HOMEPAGE_LAMP_APPEARANCE = {
   ...DEFAULT_LAMP_APPEARANCE,
 };
+
+export function lampMaterialProps(settings: typeof DEFAULT_LAMP_APPEARANCE) {
+  return {
+    bloomAmount: settings.BLOOM_AMOUNT,
+    bloomThreshold: settings.BLOOM_THRESHOLD,
+    refraction: {
+      enabled: settings.REFRACTION_ENABLED, intermesh: settings.REFRACTION_INTERMESH,
+      ior: settings.REFRACTION_IOR, amount: settings.REFRACTION_AMOUNT,
+      dispersion: settings.REFRACTION_DISPERSION, mix: settings.REFRACTION_MIX,
+      quality: settings.REFRACTION_QUALITY, layerGap: settings.REFRACTION_LAYER_GAP,
+    },
+    modelShader: {
+      emission: settings.MODEL_EMISSION, lightStrength: settings.MODEL_LIGHT_STRENGTH,
+      lightReach: settings.MODEL_LIGHT_REACH, lightDepth: settings.MODEL_LIGHT_DEPTH,
+      lightHue: settings.MODEL_LIGHT_HUE, lightSaturation: settings.MODEL_LIGHT_SATURATION,
+      reflectionStrength: settings.MODEL_REFLECTION_STRENGTH,
+      highlightSharpness: settings.MODEL_HIGHLIGHT_SHARPNESS,
+      bandStrength: settings.MODEL_BAND_STRENGTH, fresnelStrength: settings.MODEL_FRESNEL_STRENGTH,
+    },
+  };
+}

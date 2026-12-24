@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { getRenderProfile } from "@/lib/render-profile";
 
 export type NoiseSettings = {
   density: number;
@@ -63,21 +64,27 @@ export function InteractiveNoise({ settings, interactionParent = false, scrollPa
     let pointer: { x: number; y: number } | null = null;
     let particles: { x: number; y: number; phase: number; size: number; shade: number }[] = [];
     let positions = new Float32Array(0);
+    let profile = getRenderProfile();
 
-    const resize = () => {
-      const rect = card.getBoundingClientRect();
-      width = rect.width;
-      height = rect.height;
+    const sizeBuffers = () => {
       // The gallery also uploads this soft field as a live refraction texture.
-      const scale = Math.min(window.devicePixelRatio || 1, interactionParent ? 1.25 : 2);
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
+      const scale = profile.scale * Math.min(window.devicePixelRatio || 1, interactionParent ? 1.25 : 2,
+        Math.sqrt(3_000_000 / (width * height)), 4096 / Math.max(width, height));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       trailCanvas.width = canvas.width;
       trailCanvas.height = canvas.height;
       context.setTransform(scale, 0, 0, scale, 0, 0);
       trailContext.setTransform(scale, 0, 0, scale, 0, 0);
       context.fillStyle = "#050505";
       context.fillRect(0, 0, width, height);
+    };
+
+    const resize = () => {
+      const rect = card.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      sizeBuffers();
       // Generate enough points for the full density range without reshuffling on each adjustment.
       const count = Math.min(9000, Math.max(900, Math.round(width * height / 250 * 3)));
       particles = Array.from({ length: count }, () => ({
@@ -99,13 +106,13 @@ export function InteractiveNoise({ settings, interactionParent = false, scrollPa
       lastTime = time;
       const t = motionPreference.matches ? 0 : phaseTime;
       const radius = Math.min(width, height) * radiusPercent / 100;
-      const count = Math.min(particles.length, Math.max(0, Math.round(width * height / 250 * density)));
+      const count = Math.round(Math.min(particles.length, Math.max(0, width * height / 250 * density)) * profile.particles);
       const scrollOffset = !motionPreference.matches && height > 0
         ? (window.scrollY * parallaxRef.current) % height
         : 0;
 
       trailContext.globalCompositeOperation = "destination-out";
-      trailContext.fillStyle = `rgba(0, 0, 0, ${motionPreference.matches ? 1 : 1 - trails})`;
+      trailContext.fillStyle = `rgba(0, 0, 0, ${motionPreference.matches ? 1 : 1 - trails ** (30 / profile.backgroundFps)})`;
       trailContext.fillRect(0, 0, width, height);
       trailContext.globalCompositeOperation = "source-over";
       for (let i = 0; i < count; i++) {
@@ -142,16 +149,24 @@ export function InteractiveNoise({ settings, interactionParent = false, scrollPa
       context.fillStyle = "#050505";
       context.fillRect(0, 0, width, height);
       context.drawImage(trailCanvas, 0, 0, width, height);
+      context.fillStyle = "#dae0ed";
       for (let i = 0; i < count; i++) {
         const particle = particles[i];
-        context.fillStyle = `rgba(218, 224, 237, ${Math.min(1, particle.shade * brightness)})`;
+        context.globalAlpha = Math.min(1, particle.shade * brightness);
         context.fillRect(positions[i * 2], positions[i * 2 + 1], particle.size * size, particle.size * size);
       }
+      context.globalAlpha = 1;
       onDrawRef.current?.(canvas);
     };
 
     const tick = (time: number) => {
-      if (time - lastDraw >= 1000 / 30) {
+      const nextProfile = getRenderProfile(motionPreference.matches ? undefined : time);
+      if (nextProfile !== profile) {
+        profile = nextProfile;
+        sizeBuffers();
+        lastDraw = 0;
+      }
+      if (time - lastDraw >= 1000 / profile.backgroundFps - 1 || motionPreference.matches) {
         draw(time);
         lastDraw = time;
       }

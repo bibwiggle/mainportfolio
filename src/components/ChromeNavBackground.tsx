@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties } from "react";
+import { getRenderProfile } from "@/lib/render-profile";
 
 export const DEFAULT_CHROME_SETTINGS = {
   CHROME_REFLECTION: 0.9,
@@ -246,7 +247,7 @@ export function ChromeNavBackground({ active, settings = DEFAULT_CHROME_SETTINGS
         noiseTime += elapsed * current.CHROME_NOISE_SPEED;
       }
       lastTime = now;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = getRenderProfile().scale * Math.min(window.devicePixelRatio || 1, 1.5);
       const cssWidth = Math.max(1, canvas.clientWidth);
       const cssHeight = Math.max(1, canvas.clientHeight);
       const width = Math.max(1, Math.round(cssWidth * dpr));
@@ -282,7 +283,7 @@ export function ChromeNavBackground({ active, settings = DEFAULT_CHROME_SETTINGS
     const tick = (now: number) => {
       frame = null;
       if (!activeRef.current || document.hidden || contextLost) return;
-      if (now - lastPaint >= 1000 / 30) draw(now);
+      if (now - lastPaint >= 1000 / getRenderProfile().backgroundFps - 1) draw(now);
       if (!reducedMotion.matches && settingsRef.current.CHROME_SPEED > 0) {
         frame = requestAnimationFrame(tick);
       }

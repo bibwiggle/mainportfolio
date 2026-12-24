@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { GallerySettings } from "@/lib/gallery-settings";
 import { refractionGLSL } from "@/lib/refraction";
+import { getRenderProfile } from "@/lib/render-profile";
 
 const fragmentShader = `
   ${refractionGLSL}
@@ -91,7 +92,7 @@ function createRenderer(canvas: HTMLCanvasElement, source: HTMLCanvasElement) {
       const area = canvas.getBoundingClientRect();
       const bg = source.getBoundingClientRect();
       if (!area.width || !area.height || !bg.width || !bg.height || context.isContextLost()) return;
-      const scale = Math.min(window.devicePixelRatio || 1, 1.75,
+      const scale = getRenderProfile().scale * Math.min(window.devicePixelRatio || 1, 1.75,
         Math.sqrt(3_000_000 / (area.width * area.height)), 4096 / Math.max(area.width, area.height));
       const width = Math.round(area.width * scale);
       const height = Math.round(area.height * scale);
@@ -148,6 +149,15 @@ export function useProjectFrames(grid: RefObject<HTMLDivElement>, settings: Gall
   const draw = useCallback(() => {
     const el = grid.current;
     if (!canvas.current || !el || !source.current) return;
+    // CSS rims remain visible without the full-grid texture upload.
+    if (getRenderProfile().name === "light") {
+      if (renderer.current) {
+        renderer.current.dispose();
+        renderer.current = undefined;
+        canvas.current.width = canvas.current.height = 1;
+      }
+      return;
+    }
     const rect = el.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > innerHeight) return;
     if (renderer.current === undefined) renderer.current = createRenderer(canvas.current, source.current);

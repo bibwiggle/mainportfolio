@@ -8,6 +8,7 @@ import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { getMinimumHeroCropZoom } from "@/lib/hero-framing";
 import { refractionGLSL } from "@/lib/refraction";
+import { getRenderProfile } from "@/lib/render-profile";
 
 type LampCanvasProps = {
   variant?: "compact" | "lite" | "full";
@@ -38,6 +39,9 @@ type LampCanvasProps = {
   interaction?: "scroll" | "pointer";
   pointerStrength?: number;
   pointerDrag?: number;
+  allowPageScroll?: boolean;
+  frameOffset?: number;
+  onModelStatus?: (status: "ready" | "unavailable") => void;
   bloomAmount?: number;
   bloomThreshold?: number;
   refraction?: {
@@ -192,11 +196,16 @@ export function LampCanvas(props: LampCanvasProps) {
     const container = containerRef.current;
     if (!container) return;
 
+    let profile = getRenderProfile();
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "low-power" });
+      if (!context) throw new Error("WebGL 2 unavailable");
+      renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true });
     } catch {
-      container.textContent = "This device could not start the 3D preview.";
+      if (propsRef.current.onModelStatus) propsRef.current.onModelStatus("unavailable");
+      else container.textContent = "This device could not start the 3D preview.";
       return;
     }
 
@@ -208,7 +217,8 @@ export function LampCanvas(props: LampCanvasProps) {
     renderer.domElement.style.transform = "translateX(-50%)";
     renderer.domElement.style.height = "100%";
     renderer.domElement.style.display = "block";
-    renderer.domElement.style.touchAction = props.interaction === "pointer" ? "none" : "auto";
+    renderer.domElement.style.touchAction = props.interaction === "pointer"
+      ? (props.allowPageScroll ? "pan-y pinch-zoom" : "none") : "auto";
     container.appendChild(renderer.domElement);
     const refractionTarget = propsRef.current.hero
       ? new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true, stencilBuffer: false })
@@ -251,6 +261,7 @@ export function LampCanvas(props: LampCanvasProps) {
     const lightEnd = new THREE.Vector3();
     const lightColor = new THREE.Color();
     let disposed = false;
+    let contextLost = false;
     let raf = 0;
     let lastTime = performance.now();
     let lastScrollY = window.scrollY;
@@ -276,11 +287,14 @@ export function LampCanvas(props: LampCanvasProps) {
     let lastAnchorX = propsRef.current.anchorX ?? 50;
     let lastOffsetX = propsRef.current.offsetX ?? 0;
     let lastOffsetY = propsRef.current.offsetY ?? 0;
+    let lastMobile = propsRef.current.mobile;
     let lastMobilePixelRatio = propsRef.current.mobilePixelRatio ?? 2.75;
     let lastDesktopPixelRatio = propsRef.current.desktopPixelRatio ?? 1.25;
     let lastRenderScale = propsRef.current.renderScale ?? 1;
     let lastRefractionAmount = propsRef.current.refraction?.amount ?? 0;
     let lastRefractionEnabled = propsRef.current.refraction?.enabled ?? false;
+    let needsDraw = true;
+    let lastProps = propsRef.current;
 
     const placeModel = () => {
       if (!model || !propsRef.current.hero) return;
@@ -292,6 +306,7 @@ export function LampCanvas(props: LampCanvasProps) {
     };
 
     const fit = () => {
+      needsDraw = true;
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
       const aspect = width / height;
@@ -325,17 +340,20 @@ export function LampCanvas(props: LampCanvasProps) {
         : propsRef.current.desktopPixelRatio ?? (propsRef.current.hero ? 1.25 : 1.75);
       const pixelBudget = propsRef.current.mobile ? MOBILE_PIXEL_BUDGET : DESKTOP_PIXEL_BUDGET;
       const basePixelRatio = Math.max(propsRef.current.hero || propsRef.current.fixedFraming ? 0.25 : 1, Math.min(devicePixelRatio, requestedPixelRatio, Math.sqrt(pixelBudget / (visibleWidth * height))));
-      // Studio supersampling is applied after the device preset so the quality
-      // control can raise resolution beyond its usual performance cap.
+      // Change backing resolution only. The CSS dimensions and camera stay fixed.
       const requestedRatio = basePixelRatio * THREE.MathUtils.clamp(propsRef.current.renderScale ?? 1, 0.5, 10);
-      const pixelRatio = propsRef.current.renderScale === undefined ? basePixelRatio : Math.min(
-        requestedRatio,
+      const pixelRatio = Math.min(
+        requestedRatio * profile.scale,
         Math.sqrt(12_000_000 / (visibleWidth * height)),
         renderer.capabilities.maxTextureSize / visibleWidth,
         renderer.capabilities.maxTextureSize / height,
       );
-      if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
-      renderer.setSize(visibleWidth, height, false);
+      // Avoid reallocating the canvas twice or clearing it when only the camera changed.
+      if (renderer.getPixelRatio() !== pixelRatio ||
+          renderer.domElement.width !== Math.floor(visibleWidth * pixelRatio) ||
+          renderer.domElement.height !== Math.floor(height * pixelRatio)) {
+        renderer.setDrawingBufferSize(visibleWidth, height, pixelRatio);
+      }
       if (propsRef.current.onRenderSize) {
         renderer.getDrawingBufferSize(drawingBufferSize);
         propsRef.current.onRenderSize(drawingBufferSize.x, drawingBufferSize.y, pixelRatio < requestedRatio - 0.001);
@@ -411,7 +429,7 @@ export function LampCanvas(props: LampCanvasProps) {
       camera.updateMatrixWorld(true);
       // Sample the stroke as well as its endpoint so a quick pass can hit a
       // thin surface. Empty background never adds momentum.
-      const steps = Math.min(5, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 80)));
+      const steps = Math.min(profile.name === "light" ? 2 : 5, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 80)));
       for (let i = 0; i <= steps; i++) {
         pointer.set(((from.x + dx * i / steps - rect.left) / rect.width) * 2 - 1,
           1 - ((from.y + dy * i / steps - rect.top) / rect.height) * 2);
@@ -501,6 +519,7 @@ export function LampCanvas(props: LampCanvasProps) {
       gltf.animations.forEach((clip) => mixer!.clipAction(clip).play());
       duration = gltf.animations[0]?.duration || 1;
       refitModel();
+      if (!contextLost) propsRef.current.onModelStatus?.("ready");
       if (!propsRef.current.hero) {
         controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
@@ -509,11 +528,24 @@ export function LampCanvas(props: LampCanvasProps) {
         controls.maxZoom = camera.zoom * 5;
       }
     }, undefined, () => {
-      if (!disposed) container.insertAdjacentText("beforeend", "Could not load the 3D model.");
+      if (disposed) return;
+      if (propsRef.current.onModelStatus) propsRef.current.onModelStatus("unavailable");
+      else container.insertAdjacentText("beforeend", "Could not load the 3D model.");
     });
 
     const resizeObserver = new ResizeObserver(fit);
     resizeObserver.observe(container);
+    const lost = () => {
+      contextLost = true;
+      propsRef.current.onModelStatus?.("unavailable");
+    };
+    const restored = () => {
+      contextLost = false;
+      fit();
+      if (model) propsRef.current.onModelStatus?.("ready");
+    };
+    renderer.domElement.addEventListener("webglcontextlost", lost);
+    renderer.domElement.addEventListener("webglcontextrestored", restored);
     window.addEventListener("resize", fit);
     if (propsRef.current.hero && props.interaction !== "pointer") window.addEventListener("scroll", onScroll, { passive: true });
     if (props.interaction === "pointer") {
@@ -527,9 +559,29 @@ export function LampCanvas(props: LampCanvasProps) {
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
+      if (!model || !mixer || contextLost || document.hidden || propsRef.current.visible === false) {
+        lastTime = now;
+        return;
+      }
+      // Let a stationary, visitor-driven sculpture rest between strokes.
+      if (propsRef.current.interaction === "pointer" && propsRef.current.idleFps === 0 &&
+          !needsDraw && lastProps === propsRef.current &&
+          !pendingPointer && Math.abs(spinVelocity) < 0.01 &&
+          Math.abs(targetFrames + (propsRef.current.frameOffset ?? 0) - displayedFrames) < 0.001) {
+        lastTime = now;
+        return;
+      }
+      const nextProfile = getRenderProfile(now);
+      if (nextProfile !== profile) {
+        profile = nextProfile;
+        fit();
+      }
+      // Accumulate skipped time so the lighter 30 fps path spins at the same speed.
+      if (!needsDraw && profile.name === "light" && now - lastTime < 1000 / 30 - 1) return;
       const delta = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
-      if (!model || !mixer || propsRef.current.visible === false) return;
+      needsDraw = false;
+      lastProps = propsRef.current;
 
       const currentAngle = propsRef.current.hero ? propsRef.current.rotation ?? 90 : 0;
       const currentAngleX = propsRef.current.rotationX ?? 0;
@@ -545,12 +597,11 @@ export function LampCanvas(props: LampCanvasProps) {
         fit();
       }
       const nextMobilePixelRatio = propsRef.current.mobilePixelRatio ?? 2.75;
-      if (nextMobilePixelRatio !== lastMobilePixelRatio) {
-        lastMobilePixelRatio = nextMobilePixelRatio;
-        fit();
-      }
       const nextDesktopPixelRatio = propsRef.current.desktopPixelRatio ?? 1.25;
-      if (nextDesktopPixelRatio !== lastDesktopPixelRatio) {
+      if (lastMobile !== propsRef.current.mobile || nextMobilePixelRatio !== lastMobilePixelRatio ||
+          nextDesktopPixelRatio !== lastDesktopPixelRatio) {
+        lastMobile = propsRef.current.mobile;
+        lastMobilePixelRatio = nextMobilePixelRatio;
         lastDesktopPixelRatio = nextDesktopPixelRatio;
         fit();
       }
@@ -593,7 +644,7 @@ export function LampCanvas(props: LampCanvasProps) {
         targetFrames += (propsRef.current.idleFps ?? 24) * delta;
         const lag = propsRef.current.scrubLagMs ?? 160;
         const alpha = lag <= 0 ? 1 : 1 - Math.exp(-delta * 1000 / lag);
-        displayedFrames += (targetFrames - displayedFrames) * alpha;
+        displayedFrames += (targetFrames + (propsRef.current.frameOffset ?? 0) - displayedFrames) * alpha;
         const time = ((displayedFrames / 24) % duration + duration) % duration;
         mixer.setTime(time);
         if (uniforms) {
@@ -644,7 +695,7 @@ export function LampCanvas(props: LampCanvasProps) {
           }
         }
         renderer.getDrawingBufferSize(drawingBufferSize);
-        const quality = THREE.MathUtils.clamp(refraction.quality, 0.25, 1);
+        const quality = THREE.MathUtils.clamp(refraction.quality * profile.refractionScale, 0.25, 1);
         const targetWidth = Math.max(1, Math.round(drawingBufferSize.x * quality));
         const targetHeight = Math.max(1, Math.round(drawingBufferSize.y * quality));
         if (refractionTarget.width !== targetWidth || refractionTarget.height !== targetHeight) {
@@ -660,7 +711,8 @@ export function LampCanvas(props: LampCanvasProps) {
         uniforms.uPeelDepthTexture.value = neutralTexture;
         renderer.setRenderTarget(refractionTarget);
         renderer.render(scene, camera);
-        if (refraction.intermesh && behindTarget) {
+        // On constrained GPUs keep RGB refraction, but skip the depth-peeling pass.
+        if (profile.name !== "light" && refraction.intermesh && behindTarget) {
           const emitterVisible = emitter?.visible;
           if (emitter) emitter.visible = false;
           (uniforms.uPeelResolution.value as THREE.Vector2).set(targetWidth, targetHeight);
@@ -711,6 +763,8 @@ export function LampCanvas(props: LampCanvasProps) {
       disposed = true;
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener("webglcontextlost", lost);
+      renderer.domElement.removeEventListener("webglcontextrestored", restored);
       window.removeEventListener("resize", fit);
       window.removeEventListener("scroll", onScroll);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
@@ -735,7 +789,7 @@ export function LampCanvas(props: LampCanvasProps) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [props.variant, props.hero, props.mobile, props.interaction]);
+  }, [props.variant, props.hero, props.interaction, props.allowPageScroll]);
 
   return <div ref={containerRef} className="relative h-full w-full" aria-hidden="true" />;
 }
