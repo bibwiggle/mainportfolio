@@ -19,7 +19,7 @@ const navigation = [
   { href: "/#visual-works", label: "Visual Works" },
   { href: "/contact", label: "Contact" },
 ];
-const fabrication = projects.filter(project => project.category === "fabrication");
+const fabrication = projects.filter(project => "href" in project);
 
 type Chapter = {
   label: string;

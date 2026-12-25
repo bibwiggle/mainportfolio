@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { projects, type Project } from "@/lib/projects";
 import { getRenderProfile } from "@/lib/render-profile";
+import { instagramUrl } from "@/lib/social-links";
 import { ProjectParticles, frameVariables } from "./ProjectParticles";
 import { ProjectMedia } from "./ProjectMedia";
 import { useProjectFrames } from "./ProjectFrame";
@@ -62,7 +63,7 @@ function ProjectDetail({ project }: { project: Project }) {
       <div className={styles.notes}>
         <p className={styles.type}>{project.discipline}</p>
         <h3 id="active-project">{project.title}</h3>
-        {project.category === "fabrication" && (
+        {"concept" in project && (
           <>
             <p>{project.concept}</p>
             <p>{project.process}</p>
@@ -74,9 +75,9 @@ function ProjectDetail({ project }: { project: Project }) {
             <p>{media.title}</p>}
         </div>
         <div className={styles.links}>
-          {project.category === "fabrication" &&
+          {"href" in project &&
             <a href={project.href}>Full case study <ArrowUpRight size={17} /></a>}
-          {media.type === "youtube" &&
+          {media.type === "youtube" && project.discipline !== "Cosplay" &&
             <a href={"https://youtu.be/" + media.videoId} target="_blank" rel="noreferrer">
               Watch on YouTube <ArrowUpRight size={17} />
             </a>}
@@ -259,7 +260,7 @@ export function ProjectGallery({ settings }: { settings: GallerySettings }) {
           </LayoutGroup>
         </MotionConfig>
         <footer className={styles.footer}>
-          <a href="https://www.instagram.com/bib_wig" target="_blank" rel="noopener noreferrer">Instagram <ArrowUpRight size={16} /></a>
+          <a href={instagramUrl} target="_blank" rel="noopener noreferrer">Instagram <ArrowUpRight size={16} /></a>
           <a href="https://www.linkedin.com/in/junu-lee/" target="_blank" rel="noopener noreferrer">LinkedIn <ArrowUpRight size={16} /></a>
           <a href="#top">Back to top <ArrowUp size={16} /></a>
         </footer>

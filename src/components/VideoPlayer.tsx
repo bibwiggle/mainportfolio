@@ -17,7 +17,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ videoId, label }) => {
   if (playing) {
     return (
       <iframe
-        src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
+        src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`}
+        referrerPolicy="strict-origin-when-cross-origin"
         title={label ?? "YouTube video"}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen

@@ -42,6 +42,7 @@ function Player({ media, title, reduced, framed }: { media: Media; title: string
   return (
     <iframe
       title={label}
+      referrerPolicy="strict-origin-when-cross-origin"
       src={"https://www.youtube.com/embed/" + media.videoId + "?rel=0&playsinline=1&mute=1&autoplay=" + (reduced ? 0 : 1)}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       allowFullScreen

@@ -1,5 +1,6 @@
 "use client";
 import { AnimatedHeader } from "@/components/AnimatedHeader";
+import { instagramUrl } from "@/lib/social-links";
 
 const navLinks = [
   { href: "/",          label: "Home",     colorClass: "text-white" },
@@ -58,7 +59,7 @@ export default function Contact() {
                 className="text-white/60 text-sm hover:text-white transition-colors">
                 LinkedIn
               </a>
-              <a href="https://www.instagram.com/bib_wig" target="_blank" rel="noopener noreferrer"
+              <a href={instagramUrl} target="_blank" rel="noopener noreferrer"
                 className="text-white/60 text-sm hover:text-white transition-colors">
                 Instagram
               </a>

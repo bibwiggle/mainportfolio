@@ -1,6 +1,7 @@
 import { AnimatedHeader } from "@/components/AnimatedHeader";
 import { ProjectGrid } from "@/components/ui/card";
 import VideoPlayer from "@/components/VideoPlayer";
+import { cosplayProjects } from "@/lib/projects";
 
 const fabricationProjects = [
   {
@@ -37,11 +38,6 @@ const fabricationProjects = [
   },
 ];
 
-const cosplayVideos = [
-  { videoId: "CrrJMFowXlE", title: "Katakuri Cosplay" },
-  { videoId: "7FKx8tjO4V4", title: "Deathstroke Cosplay" },
-];
-
 const navLinks = [
   { href: "/", label: "Home", colorClass: "text-white" },
   { href: "/fabrication", label: "Fabrication", colorClass: "text-white" },
@@ -69,12 +65,12 @@ export default function Fabrication() {
       <section aria-labelledby="cosplay-videos" className="px-8 pb-20">
         <h2 id="cosplay-videos" className="pb-6 text-3xl font-bold tracking-tight">Cosplay</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-5xl">
-          {cosplayVideos.map(({ videoId, title }) => (
-            <article key={videoId}>
+          {cosplayProjects.map(({ slug, media: [video] }) => (
+            <article key={slug}>
               <div className="overflow-hidden rounded-lg bg-white/5" style={{ aspectRatio: "9 / 16" }}>
-                <VideoPlayer videoId={videoId} />
+                <VideoPlayer videoId={video.videoId} label={video.title} />
               </div>
-              <h3 className="mt-3 text-base font-medium">{title}</h3>
+              <h3 className="mt-3 text-base font-medium">{video.title}</h3>
             </article>
           ))}
         </div>

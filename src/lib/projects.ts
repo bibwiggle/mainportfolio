@@ -16,6 +16,7 @@ type BaseProject = {
 
 export type Project = BaseProject & (
   | { category: "fabrication"; href: string; concept: string; process: string }
+  | { category: "fabrication"; discipline: "Cosplay" }
   | { category: "visual-works" }
 );
 
@@ -63,6 +64,30 @@ export const beatBowlMedia = {
   live: { type: "youtube", videoId: "RQUgp40epTk", title: "Playing with projected visuals" },
   test: { type: "youtube", videoId: "FB9Jetnj4mQ", title: "Testing the controls" },
 } satisfies Record<string, Media>;
+
+// The original Fabrication page and the homepage share these video-only builds.
+export const cosplayProjects = [
+  {
+    slug: "katakuri",
+    title: "Katakuri",
+    discipline: "Cosplay",
+    category: "fabrication",
+    media: [{
+      type: "youtube", videoId: "CrrJMFowXlE", title: "Katakuri Cosplay",
+      description: "I made this costume for a friend, including a shorter version of Katakuri’s spear.",
+    }],
+  },
+  {
+    slug: "deathstroke",
+    title: "Deathstroke",
+    discipline: "Cosplay",
+    category: "fabrication",
+    media: [{
+      type: "youtube", videoId: "7FKx8tjO4V4", title: "Deathstroke Cosplay",
+      description: "I made this Deathstroke costume for Comic Con 2025.",
+    }],
+  },
+] satisfies Project[];
 
 export const projects: Project[] = [
   {
@@ -152,6 +177,7 @@ export const projects: Project[] = [
     category: "visual-works",
     media: [clip("vj-7")],
   },
+  ...cosplayProjects,
   {
     slug: "techwear",
     title: "Techwear Films",
